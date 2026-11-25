@@ -151,7 +151,7 @@ function BrandThemeTab() {
   if (loading) return <CircularProgress size={24} />;
 
   return (
-    <Box>
+    <Box id="brand-theme-editor" tabIndex={-1} sx={{ scrollMarginTop: 80, outline: "none" }}>
       {error && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
           {error}
