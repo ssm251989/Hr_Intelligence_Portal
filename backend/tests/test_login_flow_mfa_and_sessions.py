@@ -1,3 +1,4 @@
+import pytest
 """auth/router.py's rewritten login() (Part 5A): password + optional 2FA step, refresh
 token rotation, session/device list+revoke, lockout, MFA self-service enrollment -- all
 exercised over real HTTP (anonymous_client goes through the full middleware stack, so
@@ -10,6 +11,13 @@ from app.platform.settings.resolver import SettingsService
 from app.platform.tenancy.context import TENANT_1_ID, TenantContext
 
 TENANT = TenantContext(tenant_id=TENANT_1_ID, slug="t", isolation="dedicated_db")
+
+
+@pytest.fixture(autouse=True)
+def _two_step_available(db_session):
+    """Part 18.1: 2-step verification is switched off for the product (iam.auth.two_step_available, default False) --
+    while off, mfa_required has no effect. These tests are about 2-step itself, so it is made available here."""
+    SettingsService(db_session).set("iam.auth.two_step_available", True, scope_type="tenant", scope_id=None, actor="test", tenant=TENANT)
 
 
 def _register(anonymous_client, email="login-flow@example.com", password="supersecret123"):

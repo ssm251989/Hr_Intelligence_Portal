@@ -3,14 +3,8 @@ from app.models.candidate import Candidate
 from app.models.job_role import JobRole
 from app.screening import service as screening_service
 
-# No "experience_score"/"skill_match_pct"/"missing_skills"/"certificates_score" keys in
-# either fixture -- match_resume no longer produces any of these, and these
-# jobs/candidates carry no experience_min_years/max_years/total_experience_years, skill
-# categories, or preferred_certifications, which all three compute_experience_score/
-# compute_skills_score/compute_certificates_score (app/screening/service.py) treat as "no
-# requirement configured" -> a fixed deterministic 100 each. So composite = (two
-# AI-scored factors + 100 + 100 + 100) / 5: FAKE_MATCH_RESULT_70 -> (70*2+300)/5 = 88.0,
-# FAKE_MATCH_RESULT_95 -> (95*2+300)/5 = 98.0.
+# Fixed AI results. Part 17.4: the Match score is the rules' weighted factors (built-in "Balanced" preset on factory
+# settings), so tests compare scores with each other / with the stored breakdown rather than hard-coding them.
 FAKE_MATCH_RESULT_70 = {
     "match_score": 70,
     "location_score": 70,
@@ -49,43 +43,34 @@ def _make_application(db_session, job, candidate, **kwargs) -> Application:
 
 
 # --- GET/PUT /screening/settings ---
+# Part 17.4: the two threshold pairs (dashboard_min/max_score for auto-advance, interview_min/max_score for "Interview
+# ready") became ONE company "Shortlist threshold" (0-100 Match score). Being scored always moves an application to
+# Screened; the threshold decides "Above / Below shortlist threshold" (and auto-shortlisting, when switched on).
 
 
-def test_get_settings_returns_a_valid_singleton_row(client):
-    # Deliberately not asserting the migration-seeded 60/100 default: this is a real,
-    # admin-editable singleton row in the shared dev database, so by the time this test
-    # runs it may already reflect a value some earlier real usage (manual or automated)
-    # saved -- see test_put_settings_updates_the_singleton_row below for the "GET reflects
-    # exactly what PUT wrote" contract. All this checks is the general shape/invariant that
-    # always holds regardless of the current real value.
+def test_get_settings_returns_the_shortlist_threshold(client):
     response = client.get("/screening/settings")
     assert response.status_code == 200
     body = response.json()
-    assert 0 <= body["dashboard_min_score"] <= 100
-    assert 0 <= body["dashboard_max_score"] <= 100
-    assert body["dashboard_min_score"] <= body["dashboard_max_score"]
+    assert 0 <= body["shortlist_threshold"] <= 100
+    assert "dashboard_min_score" not in body and "interview_min_score" not in body
 
 
-def test_put_settings_updates_the_singleton_row(client):
-    response = client.put("/screening/settings", json={"dashboard_min_score": 45, "dashboard_max_score": 90})
+def test_put_settings_updates_the_shortlist_threshold(client):
+    response = client.put("/screening/settings", json={"shortlist_threshold": 45})
     assert response.status_code == 200
-    assert response.json()["dashboard_min_score"] == 45
-    assert response.json()["dashboard_max_score"] == 90
-
-    # Reading it back confirms the singleton row itself was updated, not just echoed.
-    response = client.get("/screening/settings")
-    assert response.json()["dashboard_min_score"] == 45
-    assert response.json()["dashboard_max_score"] == 90
-
-
-def test_put_settings_rejects_min_above_max(client):
-    response = client.put("/screening/settings", json={"dashboard_min_score": 90, "dashboard_max_score": 45})
-    assert response.status_code == 422
+    assert response.json()["shortlist_threshold"] == 45
+    assert client.get("/screening/settings").json()["shortlist_threshold"] == 45
 
 
 def test_put_settings_rejects_out_of_range_values(client):
-    response = client.put("/screening/settings", json={"dashboard_min_score": -5, "dashboard_max_score": 100})
-    assert response.status_code == 422
+    assert client.put("/screening/settings", json={"shortlist_threshold": -5}).status_code == 422
+    assert client.put("/screening/settings", json={"shortlist_threshold": 101}).status_code == 422
+
+
+def test_put_settings_rejects_the_old_threshold_pairs(client):
+    # the retired pairs are not silently accepted
+    assert client.put("/screening/settings", json={"dashboard_min_score": 45, "dashboard_max_score": 90}).status_code == 422
 
 
 def test_get_settings_requires_auth(anonymous_client):
@@ -93,136 +78,48 @@ def test_get_settings_requires_auth(anonymous_client):
     assert response.status_code == 401
 
 
-# --- Part F: the separate interview_min/max_score pair, partial-update semantics ---
-
-
-def test_get_settings_includes_the_interview_threshold_pair(client):
-    response = client.get("/screening/settings")
-    assert response.status_code == 200
-    body = response.json()
-    assert 0 <= body["interview_min_score"] <= 100
-    assert 0 <= body["interview_max_score"] <= 100
-    assert body["interview_min_score"] <= body["interview_max_score"]
-
-
-def test_put_settings_interview_pair_only_leaves_dashboard_pair_untouched(client):
-    # Establish a known dashboard pair first, then update ONLY the interview pair --
-    # dashboard_min/max_score must come back completely unchanged.
-    client.put("/screening/settings", json={"dashboard_min_score": 55, "dashboard_max_score": 95})
-
-    response = client.put("/screening/settings", json={"interview_min_score": 80, "interview_max_score": 97})
-    assert response.status_code == 200
-    body = response.json()
-    assert body["interview_min_score"] == 80
-    assert body["interview_max_score"] == 97
-    assert body["dashboard_min_score"] == 55
-    assert body["dashboard_max_score"] == 95
-
-
-def test_put_settings_dashboard_pair_only_leaves_interview_pair_untouched(client):
-    # The inverse: establish a known interview pair, then update ONLY the dashboard pair.
-    client.put("/screening/settings", json={"interview_min_score": 82, "interview_max_score": 99})
-
-    response = client.put("/screening/settings", json={"dashboard_min_score": 40, "dashboard_max_score": 85})
-    assert response.status_code == 200
-    body = response.json()
-    assert body["dashboard_min_score"] == 40
-    assert body["dashboard_max_score"] == 85
-    assert body["interview_min_score"] == 82
-    assert body["interview_max_score"] == 99
-
-
-def test_put_settings_rejects_interview_min_above_max(client):
-    response = client.put("/screening/settings", json={"interview_min_score": 90, "interview_max_score": 45})
-    assert response.status_code == 422
-
-
-def test_put_settings_rejects_interview_min_without_max(client):
-    response = client.put("/screening/settings", json={"interview_min_score": 80})
-    assert response.status_code == 422
-
-
 def test_put_settings_rejects_empty_payload(client):
     response = client.put("/screening/settings", json={})
     assert response.status_code == 422
 
 
-# --- Functional: changing the INTERVIEW threshold changes Interview Readiness Remarks for a NEW upload ---
+# --- Functional: changing the threshold changes the readiness remark for a NEW upload ---
 
 
-def test_changing_interview_threshold_changes_interview_remarks_for_a_new_upload(client, db_session, monkeypatch):
-    # Fixed AI result: composite exactly 88.0 (see FAKE_MATCH_RESULT_70's own comment),
-    # same trick as the dashboard-threshold test above -- but this time it's the
-    # SEPARATE interview_min_score pair being exercised, and the dashboard pair is
-    # pinned so both applications land in the same 'screened' status regardless
-    # (isolating this test to interview_remarks, not a dashboard-threshold effect).
+def _screen_new(client, db_session, job) -> tuple:
+    candidate = _make_candidate(db_session, parsed_fields={"skills": ["Python"]})
+    application = _make_application(db_session, job, candidate)
+    screening_service.attempt_auto_screen(db_session, application)
+    db_session.refresh(application)
+    row = next(i for i in client.get("/candidates/applications", params={"job_role_id": str(job.id), "page_size": 50}).json()["items"]
+               if i["application_id"] == str(application.id))
+    return application, row
+
+
+def test_changing_threshold_changes_interview_remarks_for_a_new_upload(client, db_session, monkeypatch):
     monkeypatch.setattr("app.screening.service.match_resume", lambda *a, **k: dict(FAKE_MATCH_RESULT_70))
-    client.put("/screening/settings", json={"dashboard_min_score": 0, "dashboard_max_score": 100})
-
     job = _make_job(db_session)
 
-    client.put("/screening/settings", json={"interview_min_score": 90, "interview_max_score": 100})
-    candidate_a = _make_candidate(db_session, parsed_fields={"skills": ["Python"]})
-    application_a = _make_application(db_session, job, candidate_a)
-    screening_service.attempt_auto_screen(db_session, application_a)
+    client.put("/screening/settings", json={"shortlist_threshold": 99})
+    app_a, row_a = _screen_new(client, db_session, job)
+    score = int(round(float(app_a.composite_score)))
+    assert score < 99
+    assert row_a["interview_remarks"] == f"Below shortlist threshold (Match score {score})"
 
-    row_a = next(
-        i for i in client.get(
-            "/candidates/applications", params={"job_role_id": str(job.id), "page_size": 50}
-        ).json()["items"]
-        if i["application_id"] == str(application_a.id)
-    )
-    assert row_a["interview_remarks"] == "Below interview threshold (score 88)"  # 88 < 90
-
-    client.put("/screening/settings", json={"interview_min_score": 50, "interview_max_score": 100})
-    candidate_b = _make_candidate(db_session, parsed_fields={"skills": ["Python"]})
-    application_b = _make_application(db_session, job, candidate_b)
-    screening_service.attempt_auto_screen(db_session, application_b)
-
-    row_b = next(
-        i for i in client.get(
-            "/candidates/applications", params={"job_role_id": str(job.id), "page_size": 50}
-        ).json()["items"]
-        if i["application_id"] == str(application_b.id)
-    )
-    assert row_b["interview_remarks"] == "Interview ready (score 88)"  # 88 >= 50
+    client.put("/screening/settings", json={"shortlist_threshold": 10})
+    app_b, row_b = _screen_new(client, db_session, job)
+    assert app_b.composite_score == app_a.composite_score  # same AI result, same rules -> same score
+    assert row_b["interview_remarks"] == f"Above shortlist threshold (Match score {score})"
 
 
-# --- Functional: changing the threshold changes auto-advance for a NEW upload ---
-
-
-def test_changing_threshold_changes_auto_advance_for_a_new_upload(client, db_session, monkeypatch):
-    # Fixed AI result (location=certs=match=70) + deterministic experience_score/
-    # skill_match_pct=100 each (no experience range or skill categories configured) ->
-    # composite exactly 88.0 (see FAKE_MATCH_RESULT_70's own comment), regardless of
-    # which candidate/application it's run against.
+def test_new_uploads_are_screened_whatever_the_threshold(client, db_session, monkeypatch):
+    # Part 17.4: a low score is never left at Received -- it is Screened and shown below the threshold
     monkeypatch.setattr("app.screening.service.match_resume", lambda *a, **k: dict(FAKE_MATCH_RESULT_70))
-
     job = _make_job(db_session)
-
-    # Raise the threshold above what a new upload will score -- attempt_auto_screen is
-    # exactly what the resume-parse/application-creation hooks call for a brand new upload.
-    response = client.put("/screening/settings", json={"dashboard_min_score": 90, "dashboard_max_score": 100})
-    assert response.status_code == 200
-
-    candidate_a = _make_candidate(db_session, parsed_fields={"skills": ["Python"]})
-    application_a = _make_application(db_session, job, candidate_a)
-    screening_service.attempt_auto_screen(db_session, application_a)
-    db_session.refresh(application_a)
-    assert application_a.composite_score == 88.0
-    assert application_a.status == "received"  # 88 < 90 -- never auto-advances
-
-    # Lower the threshold below that same score -- a genuinely new upload (fresh candidate,
-    # fresh application) now clears it.
-    response = client.put("/screening/settings", json={"dashboard_min_score": 50, "dashboard_max_score": 100})
-    assert response.status_code == 200
-
-    candidate_b = _make_candidate(db_session, parsed_fields={"skills": ["Python"]})
-    application_b = _make_application(db_session, job, candidate_b)
-    screening_service.attempt_auto_screen(db_session, application_b)
-    db_session.refresh(application_b)
-    assert application_b.composite_score == 88.0
-    assert application_b.status == "screened"  # 88 >= 50 -- auto-advances
+    for threshold in (99, 10):
+        assert client.put("/screening/settings", json={"shortlist_threshold": threshold}).status_code == 200
+        application, _row = _screen_new(client, db_session, job)
+        assert application.status == "screened"
 
 
 # --- Re-evaluate All (Part D) ---
@@ -273,9 +170,10 @@ def test_re_evaluate_all_updates_received_and_screened_but_skips_already_decided
     db_session.refresh(on_hold_app)
 
     assert received_app.status == "screened"
-    assert received_app.composite_score == 98.0
+    assert received_app.composite_score is not None and float(received_app.composite_score) > 10
     assert screened_app.status == "screened"
-    assert screened_app.composite_score == 98.0  # refreshed even though status didn't change
+    # refreshed even though status didn't change (Part 17.4: the rules' Match score, the same for both)
+    assert screened_app.composite_score == received_app.composite_score
 
     # Untouched -- never re-screened.
     assert decided_app.status == "hr_selected"

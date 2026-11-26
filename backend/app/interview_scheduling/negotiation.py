@@ -573,14 +573,16 @@ def _advance_interviewer_round(
         # a pure, side-effect-free Mails-sheet lookup) since internal/calendar busy-checking
         # needs the email too, unlike the excel check, which only ever needed the name.
         email = email_for_interviewer(Path(tracker_path), name)
+        # Part 34.1: no email first -- is_interviewer_busy() calls a person without an email busy, so this check used to
+        # be unreachable and the audit log said "busy_this_week" for someone who simply had no email on file
+        if not email:
+            _log_attempt(db, application, actor_user.email, name, round_day, "no_email_on_file")
+            continue
         if is_interviewer_busy(
             db, require_current_tenant(), busy_source=mechanics["busy_source"], tracker_path=tracker_path,
             interviewer_name=name, interviewer_email=email, day=round_day, slot_times=slot_times,
         ):
             _log_attempt(db, application, actor_user.email, name, round_day, "busy_this_week")
-            continue
-        if not email:
-            _log_attempt(db, application, actor_user.email, name, round_day, "no_email_on_file")
             continue
 
         return _offer_to_interviewer(db, application, candidate, job, tracker_path, round_day, actor_user, hr_integration,

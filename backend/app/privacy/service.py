@@ -97,7 +97,10 @@ def record_consent(
     notice = notice or current_notice(db, tenant, purpose)
     row = ConsentRecord(tenant_id=tenant.tenant_id, subject_type=subject_type, subject_id=subject_id, subject_email=(subject_email or "").lower() or None,
                         purpose=purpose, action=action, channel=channel, evidence_json=evidence or {},
-                        notice_id=notice.id if notice else None, notice_version=notice.version if notice else None)
+                        notice_id=notice.id if notice else None, notice_version=notice.version if notice else None,
+                        # Part 34.1: the real time, not the column default now() -- that is the TRANSACTION's start, so a
+                        # grant and a withdrawal in one transaction tied and has_consent() could pick the grant
+                        recorded_at=datetime.now(timezone.utc))
     db.add(row)
     db.commit()
     db.refresh(row)

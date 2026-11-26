@@ -78,7 +78,9 @@ def test_bridge_grants_hiring_manager_and_interviewer_their_own_scoped_permissio
     sync_role_assignments_for_existing_users(db_session, TENANT)
 
     assert has_permission(db_session, TENANT, hiring_manager, "recruitment.offer.approve") is True
-    assert has_permission(db_session, TENANT, interviewer, "recruitment.job.view") is True
+    # Part 20.4a: an interviewer has their own interviews + availability only, no longer every hiring page
+    assert has_permission(db_session, TENANT, interviewer, "recruitment.availability.view") is True
+    assert has_permission(db_session, TENANT, interviewer, "recruitment.job.view") is False
     assert has_permission(db_session, TENANT, interviewer, "recruitment.offer.approve") is False
 
 

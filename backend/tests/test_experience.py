@@ -73,7 +73,8 @@ def test_setup_progress_is_derived_from_data(db_session):
     setup_wizard.set_company(db_session, TENANT, display_name="Demo Org", legal_name=None, timezone="Asia/Kolkata", locale=None, currency=None, actor="admin")
     after = {s["step"]: s["done"] for s in setup_wizard.progress(db_session, TENANT)["steps"]}
     assert after["company"] is True
-    assert before.keys() == after.keys() == set(setup_wizard.STEPS)
+    # Part 18.5: "import employees" is a step only while People (core_hr) is on
+    assert before.keys() == after.keys() and set(setup_wizard.STEPS) - {"import_employees"} <= after.keys() <= set(setup_wizard.STEPS)
 
 
 def test_required_steps_cannot_be_skipped(db_session):
@@ -101,18 +102,26 @@ def test_invite_admin_returns_link_when_mail_unavailable(db_session, monkeypatch
 # ---- modules: nav + 404 gate ----
 
 
-def test_disabled_module_api_returns_404(client, db_session):
-    setup_wizard.set_modules(db_session, TENANT, ["onboarding"], actor="admin")  # performance off
+@pytest.mark.module_gate
+def test_disabled_module_api_returns_404(client, db_session, monkeypatch):
+    # Part 34.1: the module gate reads the company's modules with its own session, so it is given them here (assets on,
+    # performance off) instead of depending on what the dev company has switched on. Part 19.1 moved onboarding to the
+    # module picker, so the test uses assets, which the Setup checklist still offers.
+    from app.platform import modules
+
+    monkeypatch.setattr(modules, "enabled_modules", lambda db, tenant: {m.code for m in modules.MODULES if m.always_on} | {"assets"})
     response = client.get("/api/v1/performance/cycles")
     assert response.status_code == 404 and response.json()["detail"]["code"] == "MODULE_DISABLED"
-    assert client.get("/api/v1/onboarding/cases").status_code == 200
+    assert client.get("/api/v1/service-desk/me/assets").status_code == 200
 
 
 def test_bootstrap_nav_follows_modules_and_permissions(client, db_session):
-    setup_wizard.set_modules(db_session, TENANT, ["onboarding"], actor="admin")
+    # Part 19.1: the Setup checklist switches the non-hiring modules (onboarding moved to the module picker); each
+    # module's menu entry is its own page now (/assets, /performance), no longer /settings#<module>
+    setup_wizard.set_modules(db_session, TENANT, ["separation"], actor="admin")  # the checklist's other modules (assets...) go off
     body = client.get("/api/me/bootstrap").json()
     paths = [n["path"] for n in body["nav"]]
-    assert "/jobs" in paths and "/settings#onboarding" in paths and "/settings#performance" not in paths
+    assert "/jobs" in paths and "/exits" in paths and "/assets" not in paths
     assert body["home_path"] == "/" and body["ux"]["page_size"] == 25 and body["ux"]["direction"] == "ltr"
 
 

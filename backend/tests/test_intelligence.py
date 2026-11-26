@@ -217,7 +217,11 @@ def test_bootstrap_exposes_ai_flags(client, monkeypatch):
 
 def test_budget_cutoff(db_session, monkeypatch):
     calls = _fake_gateway(monkeypatch, usage={"input_tokens": 60, "output_tokens": 50})
-    db_session.add(AiUsageBudget(tenant_id=TENANT.tenant_id, period=governance.current_period(), token_limit=100))
+    # Part 34.1: the limit sits 100 tokens above what this company already used this month (the dev database has real
+    # usage), so the first 110-token call fits under it and the second is blocked
+    used = governance.usage_this_period(db_session, TENANT)["tokens"]
+    db_session.query(AiUsageBudget).filter(AiUsageBudget.tenant_id == TENANT.tenant_id, AiUsageBudget.period == governance.current_period()).delete()
+    db_session.add(AiUsageBudget(tenant_id=TENANT.tenant_id, period=governance.current_period(), token_limit=used + 100))
     db_session.commit()
     governance.governed_complete(db_session, TENANT, feature="copilot.chat", purpose="llm.copilot", system="s", messages=[{"role": "user", "content": "q"}])
     with pytest.raises(governance.BudgetExceededError):
@@ -255,6 +259,7 @@ def test_copilot_answer_has_citations(db_session, monkeypatch):
 def test_copilot_uncited_answer_is_not_shown(db_session, monkeypatch):
     _policy(db_session)
     _fake_gateway(monkeypatch, text="You get 30 days of leave.")  # no citation
+    monkeypatch.setattr(CopilotService, "helpdesk_on", lambda self: True)  # Part 22.1: without Helpdesk it is an HR hand-over
     user = _user(db_session, permissions=["copilot.chat.view"])
     answer = CopilotService(db_session, TENANT, user).ask("How many days of casual leave per year?")
     assert answer["handover"] is True and "30 days" not in answer["answer"]
@@ -294,6 +299,7 @@ def test_copilot_action_creates_draft_not_submission(db_session, monkeypatch):
     _fake_gateway(monkeypatch)
     from app.models.service_desk import Ticket
 
+    monkeypatch.setattr(CopilotService, "helpdesk_on", lambda self: True)  # Part 22.1: without Helpdesk it is an HR hand-over
     user = _user(db_session, permissions=["copilot.chat.view", "helpdesk.self.create"])
     before = db_session.query(Ticket).count()
     answer = CopilotService(db_session, TENANT, user).ask("Please raise a ticket: my payslip is missing")

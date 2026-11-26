@@ -48,12 +48,22 @@ def _fake_result(**overrides) -> dict:
     return result
 
 
+def _is_remark(text: str, label: str, rest: str = "") -> bool:
+    """Part 17.4: one Match score (0-100) from the company's scoring rules -- which the company can change (the dev
+    database has its own), so the integration tests check the wording and the gaps, and take the number from the audit
+    entry wherever they compare against describe_screening_audit_entry."""
+    import re
+
+    return re.fullmatch(re.escape(label) + r" \(Match score \d+/100\)" + re.escape(rest), text or "") is not None
+
+
 # --- describe_screening_audit_entry: pure function, no AI/DB access ---
+# Part 17.4: one score everywhere, shown as "Match score N/100"; one "Shortlist threshold" (was "Interview ready")
 
 
 def test_describe_scored_entry_with_no_missing_skills():
     details = {"recommendation": "strong_fit", "composite_score": 82.6, "missing_skills": []}
-    assert screening_service.describe_screening_audit_entry("ai_screening_scored", details) == "Strong fit (Screening: 83%)"
+    assert screening_service.describe_screening_audit_entry("ai_screening_scored", details) == "Strong fit (Match score 83/100)"
 
 
 def test_describe_scored_entry_with_missing_skills():
@@ -62,7 +72,7 @@ def test_describe_scored_entry_with_missing_skills():
     # always was rather than inventing a severity split for data that never had one.
     details = {"recommendation": "possible_fit", "composite_score": 61.4, "missing_skills": ["Kubernetes", "AWS"]}
     text = screening_service.describe_screening_audit_entry("ai_screening_scored", details)
-    assert text == "Possible fit (Screening: 61%) -- missing Kubernetes, AWS"
+    assert text == "Possible fit (Match score 61/100) -- missing Kubernetes, AWS"
 
 
 def test_describe_scored_entry_distinguishes_required_from_preferred_gaps():
@@ -71,7 +81,7 @@ def test_describe_scored_entry_distinguishes_required_from_preferred_gaps():
         "missing_required_skills": ["Kubernetes"], "missing_preferred_skills": ["Docker"],
     }
     text = screening_service.describe_screening_audit_entry("ai_screening_scored", details)
-    assert text == "Possible fit (Screening: 70%) -- missing required: Kubernetes; missing preferred: Docker"
+    assert text == "Possible fit (Match score 70/100) -- missing required: Kubernetes; missing preferred: Docker"
 
 
 def test_describe_scored_entry_with_only_required_gaps():
@@ -80,7 +90,7 @@ def test_describe_scored_entry_with_only_required_gaps():
         "missing_required_skills": ["Kubernetes", "AWS"], "missing_preferred_skills": [],
     }
     text = screening_service.describe_screening_audit_entry("ai_screening_scored", details)
-    assert text == "Possible fit (Screening: 70%) -- missing required: Kubernetes, AWS"
+    assert text == "Possible fit (Match score 70/100) -- missing required: Kubernetes, AWS"
 
 
 def test_describe_scored_entry_with_only_preferred_gaps():
@@ -89,7 +99,7 @@ def test_describe_scored_entry_with_only_preferred_gaps():
         "missing_required_skills": [], "missing_preferred_skills": ["Docker"],
     }
     text = screening_service.describe_screening_audit_entry("ai_screening_scored", details)
-    assert text == "Strong fit (Screening: 90%) -- missing preferred: Docker"
+    assert text == "Strong fit (Match score 90/100) -- missing preferred: Docker"
 
 
 def test_describe_scored_entry_with_categorization_present_but_no_gaps():
@@ -98,7 +108,7 @@ def test_describe_scored_entry_with_categorization_present_but_no_gaps():
         "missing_required_skills": [], "missing_preferred_skills": [],
     }
     text = screening_service.describe_screening_audit_entry("ai_screening_scored", details)
-    assert text == "Strong fit (Screening: 100%)"
+    assert text == "Strong fit (Match score 100/100)"
 
 
 # --- describe_screening_audit_entry: soft skills get their own Remarks bucket, display-only
@@ -116,7 +126,7 @@ def test_describe_scored_entry_soft_skills_render_in_their_own_bucket_after_requ
     }
     text = screening_service.describe_screening_audit_entry("ai_screening_scored", details)
     assert text == (
-        "Possible fit (Screening: 70%) -- missing required: Kubernetes; missing preferred: Docker; "
+        "Possible fit (Match score 70/100) -- missing required: Kubernetes; missing preferred: Docker; "
         "Soft skills to verify in interview: Communication, Leadership"
     )
 
@@ -128,7 +138,7 @@ def test_describe_scored_entry_soft_skills_bucket_appears_even_with_no_technical
         "missing_soft_skills": ["Empathy"],
     }
     text = screening_service.describe_screening_audit_entry("ai_screening_scored", details)
-    assert text == "Strong fit (Screening: 90%) -- Soft skills to verify in interview: Empathy"
+    assert text == "Strong fit (Match score 90/100) -- Soft skills to verify in interview: Empathy"
 
 
 def test_describe_scored_entry_no_soft_skills_key_omits_the_bucket():
@@ -139,7 +149,7 @@ def test_describe_scored_entry_no_soft_skills_key_omits_the_bucket():
         "missing_required_skills": [], "missing_preferred_skills": [],
     }
     text = screening_service.describe_screening_audit_entry("ai_screening_scored", details)
-    assert text == "Strong fit (Screening: 90%)"
+    assert text == "Strong fit (Match score 90/100)"
     assert "Soft skills" not in text
 
 
@@ -149,17 +159,17 @@ def test_describe_scored_entry_empty_soft_skills_list_omits_the_bucket():
         "missing_required_skills": [], "missing_preferred_skills": [], "missing_soft_skills": [],
     }
     text = screening_service.describe_screening_audit_entry("ai_screening_scored", details)
-    assert text == "Strong fit (Screening: 90%)"
+    assert text == "Strong fit (Match score 90/100)"
 
 
 def test_describe_scored_entry_weak_fit_label():
     details = {"recommendation": "weak_fit", "composite_score": 22.0, "missing_skills": []}
-    assert screening_service.describe_screening_audit_entry("ai_screening_scored", details) == "Weak fit (Screening: 22%)"
+    assert screening_service.describe_screening_audit_entry("ai_screening_scored", details) == "Weak fit (Match score 22/100)"
 
 
 def test_describe_scored_entry_unknown_recommendation_falls_back_to_screened():
     details = {"recommendation": "something_new", "composite_score": 50.0, "missing_skills": []}
-    assert screening_service.describe_screening_audit_entry("ai_screening_scored", details) == "Screened (Screening: 50%)"
+    assert screening_service.describe_screening_audit_entry("ai_screening_scored", details) == "Screened (Match score 50/100)"
 
 
 def test_describe_scored_entry_missing_composite_score_omits_score_suffix():
@@ -182,25 +192,25 @@ def test_describe_failed_entry_missing_error_key_still_produces_text():
 
 def test_describe_interview_readiness_ready():
     details = {"composite_score": 84.0, "interview_ready": True}
-    assert screening_service.describe_interview_readiness("ai_screening_scored", details) == "Interview ready (score 84)"
+    assert screening_service.describe_interview_readiness("ai_screening_scored", details) == "Above shortlist threshold (Match score 84)"
 
 
 def test_describe_interview_readiness_below_threshold():
     details = {"composite_score": 52.0, "interview_ready": False}
     text = screening_service.describe_interview_readiness("ai_screening_scored", details)
-    assert text == "Below interview threshold (score 52)"
+    assert text == "Below shortlist threshold (Match score 52)"
 
 
 def test_describe_interview_readiness_missing_key_predates_part_f():
     # A historical audit_log entry from before Part F existed -- interview_ready was never
     # evaluated for it, which must read as a plain "Screened," not a false "Below threshold."
     details = {"composite_score": 70.0, "recommendation": "possible_fit"}
-    assert screening_service.describe_interview_readiness("ai_screening_scored", details) == "Screened (score 70)"
+    assert screening_service.describe_interview_readiness("ai_screening_scored", details) == "Screened (Match score 70)"
 
 
 def test_describe_interview_readiness_missing_composite_score_omits_score_suffix():
     details = {"interview_ready": True}
-    assert screening_service.describe_interview_readiness("ai_screening_scored", details) == "Interview ready"
+    assert screening_service.describe_interview_readiness("ai_screening_scored", details) == "Above shortlist threshold"
 
 
 def test_describe_interview_readiness_failed_entry_includes_the_error():
@@ -225,7 +235,8 @@ def test_interview_remarks_derived_from_the_real_audit_log_entry(client, db_sess
         .one()
     )
     expected = screening_service.describe_interview_readiness(audit_entry.action, audit_entry.details)
-    assert "interview_ready" in audit_entry.details  # Part F's own field, alongside "advanced"
+    # Part 17.4: one Shortlist threshold -- the entry says "above_threshold" (older entries: "interview_ready")
+    assert "above_threshold" in audit_entry.details  # alongside "advanced"
 
     response = client.get("/candidates/applications", params={"search": candidate.email, "page_size": 50})
     row = response.json()["items"][0]
@@ -295,7 +306,7 @@ def test_scored_application_shows_remarks_derived_from_the_real_audit_log_entry(
     # skill_match_pct = 100 - 20 (the one technical_skills_good_to_have entry, "Docker",
     # missed) = 80. Composite = (80_skills + 100_experience + 100_certificates + 90 + 90
     # -- the two AI-scored factors) / 5 = 92.
-    assert row["remarks"] == "Strong fit (Resume Match: 90% | Screening: 92%) -- missing preferred: Docker"
+    assert _is_remark(row["remarks"], "Strong fit", " -- missing preferred: Docker")
 
 
 def test_failed_screening_shows_remarks_even_though_application_stays_received(client, db_session, monkeypatch):
@@ -343,7 +354,7 @@ def test_remarks_reflects_the_latest_screening_entry_not_the_first(client, db_se
     # (95 * 2 AI-scored factors + 100 + 100 + 100, the deterministic experience_score/
     # skill_match_pct/certificates_score for a job with no experience range, skill
     # categories, or preferred_certifications configured) / 5 = 98.
-    assert row["remarks"] == "Strong fit (Resume Match: 95% | Screening: 98%)"
+    assert _is_remark(row["remarks"], "Strong fit", "")
 
 
 def test_remarks_appear_on_export_endpoint_too(client, db_session, monkeypatch):
@@ -358,7 +369,7 @@ def test_remarks_appear_on_export_endpoint_too(client, db_session, monkeypatch):
     # (80 * 2 AI-scored factors + 100 + 100 + 100, the deterministic experience_score/
     # skill_match_pct/certificates_score for a job with no experience range, skill
     # categories, or preferred_certifications configured) / 5 = 92.
-    assert response.json()[0]["remarks"] == "Strong fit (Resume Match: 80% | Screening: 92%)"
+    assert _is_remark(response.json()[0]["remarks"], "Strong fit", "")
 
 
 def test_missing_skills_remain_in_remarks_alongside_the_new_composite_score_field(client, db_session, monkeypatch):
@@ -387,9 +398,12 @@ def test_missing_skills_remain_in_remarks_alongside_the_new_composite_score_fiel
     # skill_match_pct = 100 - 50 (missed must-have "Kubernetes") - 20 (missed
     # good-to-have "Terraform") = 30. Composite = (30 + 100_experience + 70 + 100 +
     # 100) / 5 = 80.
-    assert row["remarks"] == "Strong fit (Resume Match: 70% | Screening: 80%) -- missing required: Kubernetes; missing preferred: Terraform"
+    assert _is_remark(row["remarks"], "Strong fit", " -- missing required: Kubernetes; missing preferred: Terraform")
     assert row["match_score"] == 70
-    assert row["composite_score"] == 80.0
+    # Part 17.4: the Match score comes from the company's scoring rules (configurable; the dev database has its own),
+    # so the composite shown is the one the screening entry recorded, not the old fixed 5-factor average
+    entry = db_session.query(AuditLog).filter(AuditLog.entity_id == application.id, AuditLog.action == "ai_screening_scored").order_by(AuditLog.created_at.desc()).first()
+    assert row["composite_score"] == entry.details["composite_score"]
     assert row["match_score"] != row["composite_score"]
 
 
@@ -414,9 +428,12 @@ def test_no_missing_skills_still_omits_the_suffix_alongside_the_new_composite_sc
     # The candidate's own skills fully cover technical_skills_must_have -> skill_match_pct
     # 100. (100_skills + 100_experience + 100_certificates + 88 + 90 -- the two
     # AI-scored factors) / 5 = 95.6.
-    assert row["remarks"] == "Strong fit (Resume Match: 88% | Screening: 96%)"
+    assert _is_remark(row["remarks"], "Strong fit", "")
     assert "missing" not in row["remarks"]
-    assert row["composite_score"] == 95.6
+    # Part 17.4: the Match score comes from the company's scoring rules (configurable; the dev database has its own),
+    # so the composite shown is the one the screening entry recorded, not the old fixed 5-factor average
+    entry = db_session.query(AuditLog).filter(AuditLog.entity_id == application.id, AuditLog.action == "ai_screening_scored").order_by(AuditLog.created_at.desc()).first()
+    assert row["composite_score"] == entry.details["composite_score"]
 
 
 def test_remarks_excludes_years_of_experience_phrasing_and_separates_soft_skills(client, db_session, monkeypatch):
@@ -451,10 +468,7 @@ def test_remarks_excludes_years_of_experience_phrasing_and_separates_soft_skills
     # unconfigured full 10 = 30. Candidate's years (8) sit exactly at the job's floor -> full
     # 100 experience_score. Composite = (30 + 100_experience + 90_location + 100_certificates
     # + 90_match) / 5 = 82.
-    assert row["remarks"] == (
-        "Strong fit (Resume Match: 90% | Screening: 82%) -- missing required: Kubernetes; "
-        "Soft skills to verify in interview: Communication"
-    )
+    assert _is_remark(row["remarks"], "Strong fit", " -- missing required: Kubernetes; Soft skills to verify in interview: Communication")
 
 
 def test_remarks_appear_on_dashboard_recent_candidates(client, db_session, monkeypatch):
@@ -473,4 +487,4 @@ def test_remarks_appear_on_dashboard_recent_candidates(client, db_session, monke
         # (80 * 2 AI-scored factors + 100 + 100 + 100, the deterministic experience_score/
         # skill_match_pct/certificates_score for a job with no experience range, skill
         # categories, or preferred_certifications configured) / 5 = 92.
-        assert matching[0]["remarks"] == "Strong fit (Resume Match: 80% | Screening: 92%)"
+        assert _is_remark(matching[0]["remarks"], "Strong fit", "")

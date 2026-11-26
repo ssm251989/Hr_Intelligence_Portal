@@ -315,7 +315,7 @@ def test_parse_resume_triggers_suitability_suggestion_and_never_touches_the_appl
     monkeypatch.setattr(suitability, "match_resume", lambda *a, **k: _fake_result())
     monkeypatch.setattr(
         "app.candidates.router.parse_resume",
-        lambda raw_text: {"full_name": "Jane Doe", "email": "jane@example.com", "skills": [suggested_skill]},
+        lambda raw_text, **_kw: {"full_name": "Jane Doe", "email": "jane@example.com", "skills": [suggested_skill]},
     )
     applied_job = _make_job(db_session, skills=["totally-unrelated-skill"], title="Applied-For Job")
     suggested_job = _make_job(db_session, skills=[suggested_skill], title="Suggested Job")

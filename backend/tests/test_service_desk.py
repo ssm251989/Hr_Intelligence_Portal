@@ -1,3 +1,4 @@
+import uuid
 """Helpdesk, assets, separation (docs/HRMS_COMPLETE_SPEC.txt Part 11). Covers this part's
 named TESTS: SLA timers with business hours, asset clearance blocking relieving letter,
 separation workflow end-to-end -- plus assignment, confidential visibility, pause/resume,
@@ -14,6 +15,7 @@ import pytest
 
 from app.core_hr import employees as employees_service
 from app.core_hr import letters
+from app.models.user import User
 from app.core_hr import lifecycle
 from app.models.core_hr import Employee
 from app.models.service_desk import Asset, BusinessCalendar, SlaPolicy, TicketAssignmentRule
@@ -86,7 +88,8 @@ def test_ticket_gets_business_hours_due_dates(db_session):
     _calendar_and_policy(db_session, response=60, resolution=480)
     ticket = tickets.create_ticket(db_session, TENANT, category_code="payroll_query", subject="Form 16", now=_ist(2026, 9, 28, 17))
     assert ticket.number.startswith("TKT-")
-    assert ticket.response_due_at == _ist(2026, 9, 29, 9).astimezone(timezone.utc)   # 1h: 17:00-18:00 Mon
+    # Part 34.1: expected value fixed to match its own comment -- 1 working hour from 17:00 Mon ends at 18:00 Mon
+    assert ticket.response_due_at == _ist(2026, 9, 28, 18).astimezone(timezone.utc)   # 1h: 17:00-18:00 Mon
     assert ticket.resolution_due_at == _ist(2026, 9, 29, 16).astimezone(timezone.utc)  # 8h: 1h Mon + 7h Tue
 
 
@@ -97,7 +100,10 @@ def test_waiting_on_requester_pauses_resolution_clock(db_session):
     original_due = ticket.resolution_due_at
     tickets.change_status(db_session, TENANT, ticket, "waiting_on_requester", now=_ist(2026, 9, 28, 10))
     tickets.change_status(db_session, TENANT, ticket, "in_progress", now=_ist(2026, 9, 28, 12))
-    assert ticket.resolution_due_at == original_due + timedelta(hours=2)
+    # 2 working hours paused (10:00-12:00): the due time moves out by 2 WORKING hours (tickets._resume_clock), not 2
+    # wall-clock hours -- 17:00 Mon + 2h = 1h Mon (to 18:00) + 1h Tue (09:00-10:00)
+    assert original_due == _ist(2026, 9, 28, 17).astimezone(timezone.utc)
+    assert ticket.resolution_due_at == _ist(2026, 9, 29, 10).astimezone(timezone.utc)
 
 
 def test_first_agent_reply_records_response(db_session):
@@ -112,7 +118,9 @@ def test_first_agent_reply_records_response(db_session):
 
 def test_escalation_fires_once_per_step(db_session, monkeypatch):
     fired = []
-    monkeypatch.setattr("app.platform.comms.service.dispatch_event", lambda db, t, event, ctx: fired.append((event, ctx["level"])) or [])
+    # only the escalation events (creating a ticket sends its own event too, without a level)
+    monkeypatch.setattr("app.platform.comms.service.dispatch_event",
+                        lambda db, t, event, ctx: (fired.append((event, ctx["level"])) if event == "helpdesk.ticket_escalated" else None) or [])
     _category(db_session)
     _calendar_and_policy(db_session, resolution=120, escalation=[{"at_pct": 50}, {"at_pct": 100}])
     ticket = tickets.create_ticket(db_session, TENANT, category_code="payroll_query", subject="x", now=_ist(2026, 9, 28, 10))
@@ -126,8 +134,12 @@ def test_escalation_fires_once_per_step(db_session, monkeypatch):
 
 def test_round_robin_assignment(db_session):
     _category(db_session)
+    # the agents must be real users (tickets.assignee_user_id is a foreign key to users)
+    agents = [User(email=f"agent-{uuid.uuid4().hex[:8]}@example.com", hashed_password="x", full_name=f"Agent {i}", role="employee") for i in (1, 2)]
+    db_session.add_all(agents)
+    db_session.flush()
     db_session.add(TicketAssignmentRule(tenant_id=TENANT.tenant_id, strategy="round_robin", queue_code="hr_ops",
-                                        agents_json=[{"user_id": "00000000-0000-0000-0000-00000000000a"}, {"user_id": "00000000-0000-0000-0000-00000000000b"}]))
+                                        agents_json=[{"user_id": str(a.id)} for a in agents]))
     db_session.commit()
     first = tickets.create_ticket(db_session, TENANT, category_code="payroll_query", subject="1")
     second = tickets.create_ticket(db_session, TENANT, category_code="payroll_query", subject="2")
@@ -214,7 +226,9 @@ def test_request_without_workflow_is_auto_approved_and_fulfilled(db_session):
 
 
 def _relieving_template(db_session):
-    template = letters.create_draft(db_session, TENANT, key="relieving", name="Relieving", html_tpl="<p>Relieved on {{ last_working_day }}</p>")
+    # publish() test-renders the template with its declared required variables, so the variable is declared
+    template = letters.create_draft(db_session, TENANT, key="relieving", name="Relieving", html_tpl="<p>Relieved on {{ last_working_day }}</p>",
+                                    variables_schema={"required": ["last_working_day"]})
     letters.publish(db_session, template)
 
 
@@ -228,17 +242,20 @@ def test_asset_clearance_blocks_relieving_letter(db_session):
         if item.kind != "asset_recovery":
             separations.clear_item(db_session, item, actor="owner")
 
-    with pytest.raises(separations.ClearanceBlockedError, match="Recover Laptop"):
+    # feat 2026-10-06: the exit checklist's asset-return item ("Return <asset> ...") blocks the letter
+    with pytest.raises(separations.ClearanceBlockedError, match="Return Laptop"):
         separations.issue_relieving_letter(db_session, TENANT, sep, actor="hr", template_key="relieving")
 
     recovery = next(i for i in separations._items(db_session, sep) if i.kind == "asset_recovery")
-    assert recovery.department == "it"  # from the asset_category master's clearance_department
+    # feat 2026-10-06 (exit checklist): every asset return is owned by Admin & facilities (exit_checklist.ASSET_OWNER_ROLE);
+    # the asset category's clearance_department attribute is no longer used (it was never editable on any screen)
+    assert recovery.department == "admin" and recovery.owner_role == "admin"
     with pytest.raises(separations.SeparationError):
         separations.clear_item(db_session, recovery, actor="it")  # can't clear before the return is recorded
 
     assets.return_asset(db_session, TENANT, allocation, condition="good", received_by="it")
     db_session.refresh(recovery)
-    assert recovery.status == "cleared"
+    assert recovery.status == "done"  # the exit checklist's item status (feat 2026-10-06)
     result = separations.issue_relieving_letter(db_session, TENANT, sep, actor="hr", template_key="relieving")
     assert result["relieving_letter_id"]
 
@@ -265,7 +282,9 @@ def test_separation_end_to_end(db_session, monkeypatch):
     separations.complete(db_session, TENANT, sep, actor="hr", rehire_eligible=True, alumni_opt_in=True, as_of=date(2026, 9, 2))
 
     assert sep.status == "completed"
-    assert db_session.get(Employee, emp.id).status == "rehire_eligible"
+    # feat 2026-10-06 (exit checklist): the employee ends as Exited; "rehire eligible" is HR's choice kept on the separation
+    assert db_session.get(Employee, emp.id).status == "exited"
+    assert sep.rehire_eligible is True
     assert lifecycle.get_current_employment(db_session, TENANT, emp.id, as_of=date(2026, 9, 2)) is None
     summary = separations.exit_summary(db_session, sep)
     assert summary["notice_served_days"] == 31 and summary["notice_short_days"] == 29

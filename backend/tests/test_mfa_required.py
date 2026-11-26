@@ -19,6 +19,13 @@ from app.platform.tenancy.context import TENANT_1_ID, TenantContext
 TENANT = TenantContext(tenant_id=TENANT_1_ID, slug="t", isolation="dedicated_db")
 
 
+@pytest.fixture(autouse=True)
+def _two_step_available(db_session):
+    """Part 18.1: 2-step verification is switched off for the product (iam.auth.two_step_available, default False) --
+    while off, mfa_required has no effect. These tests are about 2-step itself, so it is made available here."""
+    SettingsService(db_session).set("iam.auth.two_step_available", True, scope_type="tenant", scope_id=None, actor="test", tenant=TENANT)
+
+
 def _make_user(db_session) -> User:
     user = User(email=f"mfa-{uuid.uuid4().hex[:8]}@example.com", hashed_password=hash_password("x"), full_name="T", role="recruiter")
     db_session.add(user)
