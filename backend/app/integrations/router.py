@@ -164,6 +164,10 @@ def docusign_status(
 def connect_linkedin(current_user: User = Depends(get_current_user)):
     # Same JSON-not-redirect reasoning as Google/DocuSign's /connect. Standard
     # Authorization Code Grant, no PKCE.
+    from app.core.config import settings
+
+    if not settings.LINKEDIN_CLIENT_ID:  # Part 34.3: no LinkedIn app -> LinkedIn's own error page ("client_id=")
+        raise HTTPException(status_code=409, detail="LinkedIn isn't set up on this server yet (no LinkedIn app). Ask whoever runs the server to add one.")
     state = create_access_token(subject=str(current_user.id))
     return LinkedInAuthUrl(auth_url=build_linkedin_authorization_url(state))
 
