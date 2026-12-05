@@ -95,6 +95,13 @@ def main(argv=None) -> int:
                     tokens["employee"] = create_access_token(str(uid), {"tid": tid})
                 else:
                     print(f"invited employee {emp['id']} but could not read their user id - employee role skipped", file=sys.stderr)
+    # Each person's first visit to a page opens a spotlight tour that covers the buttons (Part 15 B). The crawler
+    # presses "Don't show again" the way a person would: one setting per person, saved on the server (Part 27).
+    for role, tok in tokens.items():
+        with client(tok) as me:
+            r = me.put("/api/v1/me/preferences", json={"tours_off": True})
+            if r.status_code >= 400:
+                print(f"could not switch tours off for {role}: {r.status_code} {r.text[:120]}", file=sys.stderr)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({"company": args.company, "api": args.api, "tokens": tokens}, indent=1), encoding="utf-8")
     print(f"tokens for {', '.join(tokens)} -> {OUT}")

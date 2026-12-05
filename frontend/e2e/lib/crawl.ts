@@ -144,7 +144,7 @@ function routeMatch(pattern: string, url: string) {
 /** where a label is expected to go (from the route map), or null when the map doesn't know the label */
 export function expectedFor(label: string): string[] | null {
   const n = norm(label);
-  if (!n) return null;
+  if (!n || !words(label).length) return null; // "Open", "Read", "Set up": the card around it says where it goes
   const out = new Set<string>();
   for (const m of MAP.menu) if (norm(m.label) === n) out.add(m.path);
   for (const s of MAP.settings) if (norm(s.heading) === n) out.add(s.path);
@@ -158,14 +158,14 @@ function settingsPageOf(url: string) {
 }
 
 // ------------------------------------------------------------------ clicking
-interface Target { kind: string; name: string; nth: number; context: string }
+interface Target { kind: string; name: string; nth: number; context: string; inRow: boolean; current: boolean }
 
 async function targets(page: Page, scope: string): Promise<Target[]> {
   return page.evaluate((scopeSel) => {
     const root = document.querySelector(scopeSel) ?? document.body;
     const sel = 'button, a[href], [role="tab"], [role="button"], [role="combobox"], [role="menuitem"], [role="link"], select, [role="switch"]';
     const seen = new Map<string, number>();
-    const out: { kind: string; name: string; nth: number; context: string }[] = [];
+    const out: { kind: string; name: string; nth: number; context: string; inRow: boolean; current: boolean }[] = [];
     const visible = (el: Element) => {
       const r = (el as HTMLElement).getBoundingClientRect();
       const st = getComputedStyle(el as HTMLElement);
@@ -187,7 +187,11 @@ async function targets(page: Page, scope: string): Promise<Target[]> {
         const firstText = (p as HTMLElement).innerText?.split("\n").map((s) => s.trim()).find((s) => s && s !== name);
         if (/MuiCard-root|MuiPaper-root|MuiListItem-root|MuiAccordion-root/.test((p as HTMLElement).className || "")) context = (h as HTMLElement | null)?.innerText?.trim() || firstText || "";
       }
-      out.push({ kind: role, name, nth, context: context.replace(/\s+/g, " ").slice(0, 80) });
+      const inRow = Boolean(el.closest('tr, [role="row"], .MuiDataGrid-row'));
+      const href = el.tagName === "A" ? new URL((el as HTMLAnchorElement).href, location.href) : null;
+      const current = el.getAttribute("aria-selected") === "true" || Boolean(el.getAttribute("aria-current")) ||
+        /Mui-selected/.test((el as HTMLElement).className || "") || Boolean(href && href.origin === location.origin && href.pathname === location.pathname);
+      out.push({ kind: role, name, nth, context: context.replace(/\s+/g, " ").slice(0, 80), inRow, current });
     }
     return out;
   }, scope);
@@ -230,6 +234,10 @@ export async function clickAll(page: Page, take: () => Problem[], o: { area: str
   const pageHeading = await heading(page);
   for (const t of list) {
     const row: ClickRow = { area: o.area, role: o.role, locale: o.locale, page: o.url, element: t.name, kind: t.kind, context: t.context, result: "OK", went_to: o.url };
+    if (t.kind === "combobox" && t.inRow) {
+      append(CLICKS, { ...row, result: "skipped", detail: "dropdown inside a row saves that row's data when picked - not clicked" });
+      continue;
+    }
     if (DESTRUCTIVE.test(t.name)) {
       append(CLICKS, { ...row, result: "skipped", detail: "changes data - not clicked on the crawl" });
       continue;
@@ -260,7 +268,7 @@ export async function clickAll(page: Page, take: () => Problem[], o: { area: str
       // dropdown / menu: pick each option once
       if (overlays.listbox || overlays.menu) {
         const optRole = overlays.listbox ? "option" : "menuitem";
-        const names = (await page.locator(`[role="${optRole}"]`).filter({ visible: true }).allInnerTexts()).map((s) => s.trim()).filter(Boolean).slice(0, 8);
+        const names = (await page.locator(`[role="${optRole}"]:not([aria-disabled="true"]):not(.Mui-disabled)`).filter({ visible: true }).allInnerTexts()).map((s) => s.trim()).filter(Boolean).slice(0, 8);
         row.detail = `${optRole === "option" ? "dropdown" : "menu"}: ${names.length} options`;
         const optProblems: string[] = [];
         for (const [i, name] of names.entries()) {
@@ -305,7 +313,7 @@ export async function clickAll(page: Page, take: () => Problem[], o: { area: str
           row.expected = exp.join(" / ");
         } else if (!exp && t.context && sp) {
           // an "Open"-style button inside a card: the Settings page it opens must share a word with the card
-          const ctx = words(t.context);
+          const ctx = [...words(t.context), ...words(t.name)];
           const dest = new Set([...words(sp.heading), ...words(sp.keywords), ...words(sp.category)]);
           if (ctx.length && !ctx.some((w) => dest.has(w) || [...dest].some((d) => d.startsWith(w.slice(0, 5))))) {
             row.result = "wrong_page";
@@ -334,7 +342,8 @@ export async function clickAll(page: Page, take: () => Problem[], o: { area: str
       } else {
         const afterHtml = (await page.locator(scope).innerHTML().catch(() => "")).length;
         const changed = afterHtml !== beforeHtml || requests > 0 || after !== pageHeading || Boolean(newTab);
-        if (!changed && t.kind !== "switch") {
+        if (!changed && t.current) row.detail = "already on this page";
+        else if (!changed && t.kind !== "switch") {
           row.result = "dead";
           row.detail = "nothing happened (no page, dialog, menu, request or change)";
         }
