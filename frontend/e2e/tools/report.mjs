@@ -34,6 +34,10 @@ for (const r of [...pages.map((p) => ({ ...p, _t: "page" })), ...clicks.map((c) 
 md.push("", "| Area | Pages | Elements | Failures |", "|---|---|---|---|");
 for (const [a, v] of Object.entries(byArea).sort()) md.push(`| ${a} | ${v.pages} | ${v.clicks} | ${v.bad} |`);
 
+// Part 34.3: counts before / after and the failures left on purpose, each with its reason (kept by hand)
+const REMAINING = path.join(WEB, "e2e", "remaining.md");
+if (fs.existsSync(REMAINING)) md.push("", fs.readFileSync(REMAINING, "utf-8").trim());
+
 const failPages = pages.filter((p) => p.result === "error");
 const failClicks = clicks.filter((c) => ["wrong_page", "error", "dead"].includes(c.result));
 md.push("", `## Failures (${failPages.length + failClicks.length})`, "");

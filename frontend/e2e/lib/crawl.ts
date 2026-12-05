@@ -208,9 +208,11 @@ async function targets(page: Page, scope: string): Promise<Target[]> {
   }, scope);
 }
 
-function locate(page: Page, t: Target): Locator {
+function locate(page: Page, t: Target, scope: string): Locator {
   const role = (["button", "link", "tab", "combobox", "menuitem", "switch"].includes(t.kind) ? t.kind : "button") as "button";
-  return page.getByRole(role, { name: t.name, exact: true }).nth(t.nth);
+  // inside the same part of the page the targets were collected from (and numbered in): the audit log's
+  // "Candidates" chip is not the menu's "Candidates"
+  return page.locator(scope).getByRole(role, { name: t.name, exact: true }).nth(t.nth);
 }
 
 async function openOverlays(page: Page) {
@@ -255,7 +257,7 @@ export async function clickAll(page: Page, take: () => Problem[], o: { area: str
     }
     try {
       await back();
-      const el = locate(page, t);
+      const el = locate(page, t, scope);
       if (!(await el.count()) || !(await el.isVisible())) {
         append(CLICKS, { ...row, result: "skipped", detail: "not on the page after reload" });
         continue;
@@ -293,8 +295,8 @@ export async function clickAll(page: Page, take: () => Problem[], o: { area: str
           if (DESTRUCTIVE.test(name)) continue;
           if (i > 0) {
             await back();
-            if (!(await locate(page, t).count())) break;
-            await locate(page, t).click({ timeout: 5_000 }).catch(() => undefined);
+            if (!(await locate(page, t, scope).count())) break;
+            await locate(page, t, scope).click({ timeout: 5_000 }).catch(() => undefined);
             await page.waitForTimeout(300);
           }
           const opt = page.locator(`[role="${optRole}"]`).filter({ visible: true }).filter({ hasText: name }).first();
