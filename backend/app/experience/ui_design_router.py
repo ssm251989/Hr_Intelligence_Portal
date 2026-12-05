@@ -50,7 +50,7 @@ def sample_ctx(db: Session, tenant, key: str) -> dict:
         return {**base, "candidate_first_name": "Priya", "job_title": "Junior AI Developer", "joining_date": d["join_long"],
                 "steps": f"1. Open your welcome portal and fill in your joining details: {app_url}/welcome/sample\n2. Join us on {d['join_long']}",
                 "contacts": "People you can reach out to:\n- Anita Rao (HR) - hr@example.com", "portal_link": f"{app_url}/welcome/sample",
-                "people": [{"name": "Anita Rao", "role": "HR", "email": "hr@example.com"}, {"name": "Kishore G", "role": "Your manager", "email": "manager@example.com"}],
+                "people": [{"name": "Anita Rao", "role": "HR", "email": "hr@example.com"}, {"name": "Ravi Menon", "role": "Your manager", "email": "manager@example.com"}],
                 "day_one": {"start_time": "09:30 AM", "address": "Your office address (Settings > Day one / Locations)", "map_url": None,
                             "meet": "Anita Rao at reception", "what_to_bring": ["Photo ID", "PAN card", "Bank details"]},
                 "buddy": {"name": "Rahul Menon", "role": "AI Developer", "email": "buddy@example.com"}}
