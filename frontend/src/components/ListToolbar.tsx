@@ -12,6 +12,7 @@ import BookmarkBorderOutlinedIcon from "@mui/icons-material/BookmarkBorderOutlin
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 
 import { experienceApi, type SavedViewRow } from "../api/client";
+import { useT } from "../i18n";
 import RefreshButton from "./RefreshButton";
 
 // Part 14 section 5 / L "every list keeps": RefreshButton (existing behaviour), saved
@@ -57,6 +58,7 @@ export default function ListToolbar({ listKey, columns, state, onStateChange, ro
   const [columnsAnchor, setColumnsAnchor] = useState<HTMLElement | null>(null);
   const [newName, setNewName] = useState("");
 
+  const t = useT();
   const loadViews = () => experienceApi.views(listKey).then(setViews).catch(() => undefined);
   useEffect(() => {
     loadViews().then(() => undefined);
@@ -81,27 +83,27 @@ export default function ListToolbar({ listKey, columns, state, onStateChange, ro
   return (
     <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
       {selectedCount > 0 ? (
-        <Stack direction="row" spacing={1} alignItems="center" role="toolbar" aria-label="Bulk actions">
-          <Typography variant="body2">{selectedCount} selected</Typography>
+        <Stack direction="row" spacing={1} alignItems="center" role="toolbar" aria-label={t("list.bulk")}>
+          <Typography variant="body2">{t("list.selected", { count: selectedCount })}</Typography>
           {bulkActions}
         </Stack>
       ) : null}
       <Stack direction="row" spacing={1} sx={{ ml: "auto" }}>
-        <Button size="small" startIcon={<BookmarkBorderOutlinedIcon />} onClick={(e) => setViewsAnchor(e.currentTarget)} aria-haspopup="menu">Views</Button>
+        <Button size="small" startIcon={<BookmarkBorderOutlinedIcon />} onClick={(e) => setViewsAnchor(e.currentTarget)} aria-haspopup="menu">{t("list.views")}</Button>
         <Menu anchorEl={viewsAnchor} open={Boolean(viewsAnchor)} onClose={() => setViewsAnchor(null)}>
-          {views.length === 0 && <MenuItem disabled>No saved views yet</MenuItem>}
+          {views.length === 0 && <MenuItem disabled>{t("list.no_views")}</MenuItem>}
           {views.map((v) => (
             <MenuItem key={v.id} onClick={() => { onStateChange({ ...state, ...(v.config as Partial<ListViewState>) }); setViewsAnchor(null); }}>
-              {v.name}{v.is_default ? " (default)" : ""}{v.mine ? "" : " · shared"}
+              {v.name}{v.is_default ? ` ${t("list.default")}` : ""}{v.mine ? "" : ` · ${t("list.shared")}`}
             </MenuItem>
           ))}
           <MenuItem disableRipple onKeyDown={(e) => e.stopPropagation()}>
-            <TextField size="small" placeholder="Save current as…" value={newName} onChange={(e) => setNewName(e.target.value)} inputProps={{ "aria-label": "New view name" }} />
+            <TextField size="small" placeholder={t("list.save_as")} value={newName} onChange={(e) => setNewName(e.target.value)} inputProps={{ "aria-label": t("list.view_name") }} />
             <Button size="small" disabled={!newName.trim()}
-              onClick={() => experienceApi.saveView(listKey, { name: newName.trim(), config: state as unknown as Record<string, unknown> }).then(() => { setNewName(""); loadViews(); })}>Save</Button>
+              onClick={() => experienceApi.saveView(listKey, { name: newName.trim(), config: state as unknown as Record<string, unknown> }).then(() => { setNewName(""); loadViews(); })}>{t("list.save")}</Button>
           </MenuItem>
         </Menu>
-        <Button size="small" startIcon={<ViewColumnOutlinedIcon />} onClick={(e) => setColumnsAnchor(e.currentTarget)} aria-haspopup="menu">Columns</Button>
+        <Button size="small" startIcon={<ViewColumnOutlinedIcon />} onClick={(e) => setColumnsAnchor(e.currentTarget)} aria-haspopup="menu">{t("list.columns")}</Button>
         <Menu anchorEl={columnsAnchor} open={Boolean(columnsAnchor)} onClose={() => setColumnsAnchor(null)}>
           {columns.map((c) => (
             <MenuItem key={c.key} dense>
@@ -112,7 +114,7 @@ export default function ListToolbar({ listKey, columns, state, onStateChange, ro
             </MenuItem>
           ))}
         </Menu>
-        <Button size="small" startIcon={<FileDownloadOutlinedIcon />} onClick={exportCsv} disabled={rows.length === 0}>Export</Button>
+        <Button size="small" startIcon={<FileDownloadOutlinedIcon />} onClick={exportCsv} disabled={rows.length === 0}>{t("list.export")}</Button>
         <RefreshButton loading={loading} onRefresh={onRefresh} />
       </Stack>
     </Stack>
