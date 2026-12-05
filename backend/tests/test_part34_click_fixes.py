@@ -93,3 +93,18 @@ def test_linkedin_connect_says_so_when_no_linkedin_app_is_set_up(client, monkeyp
     r = client.get("/integrations/linkedin/connect")
     assert r.status_code == 409, r.text
     assert "LinkedIn" in r.json()["detail"]
+
+
+# ---------------------------------------------------------------- Settings > Mailboxes: "Something went wrong"
+def test_reading_hr_inbox_settings_never_writes(client, db_session):
+    """GET /hr-inbox/settings created the one-row hr_integrations row when it couldn't see it. For the sandbox (a
+    shared-RLS company, Part 30 decision 3) the row exists but is hidden, so that insert hit the duplicate id -> 500 and
+    the Mailboxes page showed "Something went wrong". Reading now shows empty settings and writes nothing."""
+    from app.models.hr_integration import HrIntegration
+
+    db_session.query(HrIntegration).delete()
+    db_session.commit()
+    r = client.get("/hr-inbox/settings")
+    assert r.status_code == 200, r.text
+    assert r.json()["smtp_host"] is None
+    assert db_session.query(HrIntegration).count() == 0
