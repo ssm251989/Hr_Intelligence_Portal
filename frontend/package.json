@@ -9,7 +9,10 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "i18n:check": "node scripts/i18n-check.mjs"
+    "i18n:check": "node scripts/i18n-check.mjs",
+    "e2e:map": "node e2e/tools/route-map.mjs",
+    "e2e": "node e2e/tools/route-map.mjs && playwright test && node e2e/tools/report.mjs",
+    "e2e:report": "node e2e/tools/report.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -38,6 +41,7 @@
     "recharts": "^3.10.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.57.0",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.3",
