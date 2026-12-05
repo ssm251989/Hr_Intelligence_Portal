@@ -3,7 +3,7 @@
 // EmployeeRulesSettings builds the address from (asha / verma).
 import { describe, expect, it } from "vitest";
 
-import { en, hi, ta } from "./employeeRules";
+import { en, hi, ta } from "./pages/employeeRules";
 
 describe("employee e-mail rule example", () => {
   it.each([["en", en], ["hi", hi], ["ta", ta]] as const)("%s names the person the address is made from", (_, bundle) => {

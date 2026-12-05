@@ -16,9 +16,9 @@ export const LOCALES: { code: Locale; label: string }[] = [
   { code: "ta", label: "தமிழ்" },
 ];
 // Per-module bundles (i18n/pages/*.ts, each exporting en/hi/ta) merge in here, so a module's
-// pages add text without touching the shared files above.
+// pages add text without touching the shared files above. (Test files are never bundles: one there blanked every page.)
 type PageBundle = Partial<Record<Locale, Record<string, string>>>;
-const PAGE_BUNDLES = Object.values(import.meta.glob("./pages/*.ts", { eager: true }) as Record<string, PageBundle>);
+const PAGE_BUNDLES = Object.values(import.meta.glob(["./pages/*.ts", "!./pages/*.test.ts"], { eager: true }) as Record<string, PageBundle>);
 const merge = (locale: Locale, base: Bundle): Bundle =>
   Object.assign({}, ...PAGE_BUNDLES.map((m) => m[locale] ?? {}), base) as Bundle;
 const BUNDLES: Record<Locale, Bundle> = { en: merge("en", en), hi: merge("hi", hi), ta: merge("ta", ta) };
