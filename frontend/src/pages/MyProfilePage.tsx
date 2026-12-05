@@ -187,7 +187,7 @@ export default function MyProfilePage() {
           </Box>
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             <Button variant="contained" onClick={() => setChanging(true)} data-testid="me-request-change">{t("me.cr.button")}</Button>
-            {d.is_interviewer && <Button variant="outlined" component={RouterLink} to="/my-interviews">{t("me.my_interviews")}</Button>}
+            {d.is_interviewer && <Button variant="outlined" component={RouterLink} to="/interviews/my">{t("me.my_interviews")}</Button>}
             {(d.can_resign || exitKey) && (
               <Button variant="outlined" color={exitKey ? "primary" : "error"} component={RouterLink} to="/exits">{t(exitKey ? "me.see_exit" : "me.raise_exit")}</Button>
             )}
