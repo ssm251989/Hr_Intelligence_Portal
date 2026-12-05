@@ -10,7 +10,9 @@ const RES = path.join(WEB, "e2e", "results");
 const read = (f) => (fs.existsSync(path.join(RES, f)) ? fs.readFileSync(path.join(RES, f), "utf-8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
 const pages = read("pages.jsonl");
 const clicks = read("clicks.jsonl");
-const esc = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
+// the repo is public: an address after "Connect Google / LinkedIn" carries the company's app id and one-time codes
+const safeUrl = (u) => u.replace(/\?.*\b(client_id|token|code|code_challenge|state|access_token)=.*/i, "?(sign-in details removed)");
+const esc = (s) => safeUrl(String(s ?? "")).replace(/\|/g, "\\|").replace(/\n/g, " ");
 const RESULT = { OK: "OK", wrong_page: "wrong page", error: "error", dead: "dead", skipped: "skipped", check: "check" };
 const count = (rows, key) => rows.reduce((m, r) => ((m[r[key]] = (m[r[key]] ?? 0) + 1), m), {});
 const line = (o) => Object.entries(o).sort().map(([k, v]) => `${RESULT[k] ?? k}: ${v}`).join(" · ");
@@ -20,7 +22,7 @@ const shot = (r) => (r.screenshot ? `[shot](../../frontend/${r.screenshot.replac
 const md = [];
 md.push("# Part 34 - click report", "");
 md.push(`Built by \`node e2e/tools/report.mjs\` from the last crawl (${new Date().toISOString().slice(0, 16).replace("T", " ")}).`);
-md.push("Company: ctd-techs-sandbox. Results: OK / wrong page (landed somewhere its label does not say) / error (page error, console error,");
+md.push("Company: ctd-techs-sandbox. Screenshots are in frontend/e2e/results/shots on the machine that ran the crawl (not committed). Results: OK / wrong page (landed somewhere its label does not say) / error (page error, console error,");
 md.push("5xx, bad text) / dead (nothing happened) / skipped (changes data - not clicked) / check (4xx call or English words left - read it).", "");
 md.push("## Totals", "");
 md.push(`- Pages opened: ${pages.length} - ${line(count(pages, "result"))}`);

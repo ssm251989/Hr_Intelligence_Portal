@@ -41,3 +41,14 @@ Format: file / tests | reason | what was done. "changed on purpose" quotes the P
 | test_intelligence::test_copilot_uncited_answer_is_not_shown (2nd check)  |  fixture problem  |  Part 22.1: a ticket draft needs a ticket category AND helpdesk.self.create; the test relied on the dev company's masters/roles | test creates a category and grants the permission |
 | test_webhooks::test_card_events  |  test bug (timing)  |  card created_at = database now() = start of the (rolled-back) test transaction; the cursor came from the wall clock, so it failed whenever fixtures took >1 s | cursor taken from the database clock. NOTE for the owner: in the app the same now() means a card made in a long transaction is stamped with its start time; a webhook collect running meanwhile could move its cursor past it and miss card.created (small window, not changed here) |
 | frontend: theme-from-bootstrap (2), UploadCandidateDialog (1)  |  test bug  |  their mock of ../api/client replaced the whole module, so apiUrl / ApiError were missing | mocks keep the real module (importOriginal) and replace only the API each test drives; vitest only looks in src/ (e2e/ is Playwright) |
+
+## Part 34.5 - end of Part 34 (2026-12-05, kishore/part-34)
+
+- Backend, 116 files in 12 batches of 10: **1796 passed, 0 failed** (1789 after 34.1 + 7 new in
+  tests/test_part34_click_fixes.py, one per bug the crawler found on the server).
+- Frontend vitest: **89 passed, 0 failed** (24 files; new: UsersPage, AnalyticsPanel, SetupWizardPage,
+  PlatformSettingsPanel, routes-links, settings/catalog, ListToolbar, ScreeningDashboardPage, employeeRules);
+  i18n check OK; `npm run build` OK.
+- Click crawler (docs/ui/PART34_CLICK_REPORT.md): failures 124 (run 1) -> 61 -> 27 -> **15**, all 15 one item left on
+  purpose (permission codes in Roles > Edit permissions -> Part 35.4b, owner 2026-12-05). 0 dead buttons, 0 wrong pages.
+  Counts and every remaining item with its reason: frontend/e2e/remaining.md (copied into the report).

@@ -55,12 +55,22 @@ npm run e2e                                        # route map + everything + re
 npx playwright test e2e/menu.spec.ts               # menu walk for every role (run this first: it saves each role's pages)
 npx playwright test e2e/areas.spec.ts -g "hiring"  # one menu area (today / hiring / people / insights / admin)
 npx playwright test e2e/areas.spec.ts -g "admin - admin"   # Settings: every catalog page
-E2E_PAGES=/settings/company/branding npx playwright test e2e/areas.spec.ts -g "admin - admin"  # one page
+MSYS_NO_PATHCONV=1 E2E_PAGES=/settings/company/branding npx playwright test e2e/areas.spec.ts -g "admin - admin"  # one page
 npx playwright test e2e/public.spec.ts             # signed out: login, forgot / set password, careers, candidate links
 npx playwright test e2e/language.spec.ts           # Hindi + Tamil
 npx playwright test e2e/phone.spec.ts              # 390 px
 npm run e2e:report                                 # -> docs/ui/PART34_CLICK_REPORT.md
 ```
+
+In Git Bash on Windows keep `MSYS_NO_PATHCONV=1` in front: otherwise a single path like `/screening/dashboard` is turned
+into a Windows folder and no page matches (a comma-separated list is left alone).
+
+Hindi / Tamil: a signed-in person's language is their own saved setting (the profile menu's Language), not the
+browser's. language.spec.ts saves it through the same API for each role before walking the pages and sets English back
+afterwards.
+
+`e2e/remaining.md` (kept by hand) goes into the report under Totals: counts before / after and every failure left, with
+its reason. Update it when a fix lands or a new failure is accepted.
 
 Results build up in `e2e/results/` (`pages.jsonl`, `clicks.jsonl`, and `shots/` with a screenshot of every failure). Delete the folder to start a fresh report.
 
