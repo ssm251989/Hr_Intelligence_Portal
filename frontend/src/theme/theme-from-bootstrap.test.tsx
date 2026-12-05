@@ -8,7 +8,9 @@ import { AppThemeProvider } from "./ThemeModeContext";
 
 const publicBrandingMock = vi.fn();
 
-vi.mock("../api/client", () => ({
+// Part 34.1c: keep the real module (apiUrl, ApiError, ...) and replace only the API this test drives
+vi.mock("../api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/client")>()),
   brandingApi: {
     public: (...args: unknown[]) => publicBrandingMock(...args),
   },

@@ -11,7 +11,7 @@ frontend/src/bootstrap/defaults.ts staging point for Part 6's real branding API 
 file's own allowlist entries for the specific reasoning on each.
 
 Patterns checked (exactly the list in Part 1, Step 3):
-  - email addresses, outside tests/fixtures
+  - email addresses, outside tests/fixtures (Part 34.1: not at a reserved example / placeholder domain)
   - "gmail.com"
   - "ctdtechs" / "CTD Techs" (any spacing/case)
   - absolute Windows/Unix user paths
@@ -45,7 +45,15 @@ ALLOWLIST_FILE = REPO_ROOT / "hardcode_allowlist.txt"
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}", re.IGNORECASE)
 _GMAIL_RE = re.compile(r"gmail\.com", re.IGNORECASE)
 _CTD_RE = re.compile(r"ctdtechs|ctd\s*techs", re.IGNORECASE)
-_ABS_PATH_RE = re.compile(r"\b[A-Za-z]:\\|/Users/[A-Za-z0-9_-]+|/home/[A-Za-z0-9_-]+")
+# Part 34.1: a /Users/ or /home/ folder only where a path starts -- not in the middle of a URL route
+# ("/api/v1/home/alerts") or a module path ("../components/home/HiringFunnel"). A string that starts with /home/
+# (a route such as @router.get("/home/funnel")) still counts and needs an allowlist entry.
+_ABS_PATH_RE = re.compile(r"\b[A-Za-z]:\\|(?<![\w./}-])(?:/Users|/home)/[A-Za-z0-9_-]+")
+# Part 34.1: addresses at reserved example domains (RFC 2606 / 6761) or an obvious "your company" placeholder are
+# sample text (field placeholders, "e.g. name@example.com" hints, demo rows), never a client's real address.
+_PLACEHOLDER_EMAIL_DOMAIN_RE = re.compile(
+    r"(^|\.)(example\.(com|org|net)|example|test|invalid|localhost|local|yourcompany\.com|company\.com)$", re.IGNORECASE
+)
 _XLSX_RE = re.compile(r"\.xlsx")
 _HEX_COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}\b")
 _MODEL_ID_RE = re.compile(r"claude-(3|haiku|sonnet|opus)")
@@ -83,7 +91,7 @@ def _scan_file(file_path: Path, rel: str) -> list[Finding]:
     text = file_path.read_text(encoding="utf-8", errors="ignore")
     is_backend = rel.startswith("backend/app/")
     for line_no, line in enumerate(text.splitlines(), start=1):
-        if _EMAIL_RE.search(line):
+        if any(not _PLACEHOLDER_EMAIL_DOMAIN_RE.search(m.group(0).rsplit("@", 1)[1]) for m in _EMAIL_RE.finditer(line)):
             findings.append(Finding(rel, line_no, line, "email_address"))
         if _GMAIL_RE.search(line):
             findings.append(Finding(rel, line_no, line, "gmail.com"))

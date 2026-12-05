@@ -11,6 +11,7 @@ from app.models.interview import Interview
 from app.models.job_role import JobRole
 from app.models.user import User
 from app.models.user_integration import UserIntegration
+from tests.roster_helpers import add_pool, app_roster  # noqa: F401 -- app_roster is autouse
 
 FAKE_QUESTIONS_RESULT = {
     "technical_questions": ["Explain how you'd design a REST API for X."],
@@ -548,11 +549,9 @@ def test_list_all_interviews_filters_by_scheduling_method(client, db_session, tm
     /applications/{id}/interviews) must appear under scheduling_method=manual, and an
     auto-confirmed one (app/interview_scheduling/confirmation.py confirm_token) under
     scheduling_method=auto -- never mixed up or missing from either filter."""
-    from openpyxl import load_workbook
-
     from app.interview_scheduling import confirmation as interview_confirmation
     from app.interview_scheduling import service as interview_scheduling_service
-    from app.interview_scheduling.tracker import INTERVIEWER_POOL_SHEET, ensure_tracker_file
+    from app.interview_scheduling.tracker import ensure_tracker_file
 
     # Manual interview.
     job = _make_job(db_session)
@@ -565,18 +564,17 @@ def test_list_all_interviews_filters_by_scheduling_method(client, db_session, tm
     assert manual_response.status_code == 201
     manual_interview_id = manual_response.json()["id"]
 
-    # Auto-confirmed interview.
+    # Auto-confirmed interview. Part 17.12: the interviewer pool lives in the app (tests/roster_helpers.py), not in
+    # the Excel tracker's "Interviewer Pool" sheet; the tracker path is still passed along but no longer read.
     auto_job_title = _unique_job_title("AutoConfirm")
     tracker_path = tmp_path / "tracker.xlsx"
     ensure_tracker_file(tracker_path)
-    workbook = load_workbook(tracker_path)
-    workbook[INTERVIEWER_POOL_SHEET].append([auto_job_title, "Auto Interviewer"])
-    workbook.save(tracker_path)
 
     auto_job = JobRole(title=auto_job_title, status="published")
     db_session.add(auto_job)
     db_session.commit()
     db_session.refresh(auto_job)
+    add_pool(auto_job_title, ["Auto Interviewer"])
     auto_candidate = _make_candidate(db_session)
     auto_candidate.email = f"{uuid.uuid4().hex[:8]}@example.com"
     db_session.commit()

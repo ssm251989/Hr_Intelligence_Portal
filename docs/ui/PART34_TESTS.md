@@ -1,6 +1,9 @@
-# Part 34.1 - the old automated tests (DRAFT, in progress)
+# Part 34.1 - the old automated tests
 
-Before (KG-Development 03fbb92, file by file): **1792 backend tests, 164 failed** in 26 files. Frontend vitest: 3 known failures.
+Before (KG-Development 03fbb92, file by file): **1792 backend tests, 164 failed** in 26 files (+ the hardcode guard). Frontend vitest: **3 failed**.
+
+After (2026-12-05, kishore/part-34, 115 files in 12 batches of 10): **1789 backend tests; 5 failed in the batch run, all 5 fixed (rows below) and their 3 files re-run: 99 passed - so 0 failed.** Frontend vitest: **72 passed, 0 failed** (16 files); i18n check OK.
+The total is 3 lower than before although 2 tests were added: test_screening_settings' dashboard/interview threshold pairs were rewritten into fewer shortlist_threshold tests (Part 17.4/17.5).
 
 Format: file / tests | reason | what was done. "changed on purpose" quotes the Part that changed the app.
 
@@ -28,4 +31,13 @@ Format: file / tests | reason | what was done. "changed on purpose" quotes the P
 | test_local_import (3)  |  changed on purpose  |  Part 18.27: under 80 letters = scan needing OCR, and .docx can't be OCR'd | test resumes carry a realistic line of text |
 | test_performance (2)  |  fixture problem  |  module gate (Performance off in the dev company) | fixed by the conftest gate fixture |
 
-Still to re-check: test_scheduling (1), test_reports (1), test_platform_ops (1, app fixed: consent timestamps), test_no_hardcoded_tenant_values (1), test_roles_bridge_and_delegation (1, test updated); then the full suite again in batches.
+| test_scheduling::test_list_all_interviews_filters_by_scheduling_method  |  changed on purpose  |  Part 17.12: the interviewer pool lives in the app, not the Excel tracker's "Interviewer Pool" sheet | pool built with tests/roster_helpers.py add_pool |
+| test_reports::test_candidates_dashboard_stats_avg_match_score  |  changed on purpose  |  Part 17.4 (one Match score): the card averages composite_score when present, else match_score; the test's "before" sum read match_score only | test sums the same expression |
+| test_platform_ops (1)  |  real bug  |  consent records used the transaction's start time, so a grant + withdrawal in one transaction tied | APP fixed (privacy/service.py, earlier commit) |
+| test_roles_bridge_and_delegation (1)  |  changed on purpose  |  Part 20.4a: an interviewer sees only their own interviews + availability, no longer every hiring page | asserts availability.view yes, job.view no |
+| test_no_hardcoded_tenant_values (391 findings)  |  guard not kept up + 6 real leaks  |  The Part 1 guard flagged (a) CTD Techs as the PLATFORM VENDOR (Part 19.2 activation, Part 28 sign-up, Part 32 licence - owner decisions), (b) .xlsx as a file format of the many import/export features, (c) neutral palettes of new HTML pages/e-mails, (d) URL routes like /api/v1/home/alerts as "/home/<user>" folders, (e) name@example.com-style placeholders. APP fixed (client data shown to every company): employee e-mail rule example "kishore.gunda@ctdtechs.com" -> "asha.verma@yourcompany.com" and its domain placeholder; help text "e.g. ctdtechs.com"; setup hint "e.g. CTD Techs Private Limited" (en/hi/ta); 3 sample addresses ananya.rao@gmail.com -> @example.com; a code comment with a real address | guard: placeholder domains (RFC 2606 + yourcompany.com) are not findings, a /home/ folder only where a path starts; hardcode_allowlist.txt: per-file entries for (a)-(c) and the route/installer/placeholder lines, each with its reason and limited to its own category |
+| test_experience::test_disabled_module_api_returns_404 (2nd check)  |  fixture problem  |  the "gate open" half called /me/assets, which answers 404 "not linked to an employee" for a login without an employee row | uses the admin assets list |
+| test_interview_negotiation (3: e-mail header + picker page)  |  fixture problem  |  expected the dev company's name "CTD TECHS"; with company overrides set aside the header shows the factory name | test reads the name the app resolves (org.display_name or the generic fallback) |
+| test_intelligence::test_copilot_uncited_answer_is_not_shown (2nd check)  |  fixture problem  |  Part 22.1: a ticket draft needs a ticket category AND helpdesk.self.create; the test relied on the dev company's masters/roles | test creates a category and grants the permission |
+| test_webhooks::test_card_events  |  test bug (timing)  |  card created_at = database now() = start of the (rolled-back) test transaction; the cursor came from the wall clock, so it failed whenever fixtures took >1 s | cursor taken from the database clock. NOTE for the owner: in the app the same now() means a card made in a long transaction is stamped with its start time; a webhook collect running meanwhile could move its cursor past it and miss card.created (small window, not changed here) |
+| frontend: theme-from-bootstrap (2), UploadCandidateDialog (1)  |  test bug  |  their mock of ../api/client replaced the whole module, so apiUrl / ApiError were missing | mocks keep the real module (importOriginal) and replace only the API each test drives; vitest only looks in src/ (e2e/ is Playwright) |

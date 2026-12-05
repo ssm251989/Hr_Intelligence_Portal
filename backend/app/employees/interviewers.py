@@ -5,7 +5,7 @@
   to the chosen pools. Remove interviewer takes them out of the pools and drops the role (availability kept).
 - Auto rule (Settings `employees.interviewer.auto_rules`, e.g. [{"field": "designation", "contains": "lead"}]):
   new employees who match get the Interviewer role and availability when they are created.
-- Existing interviewers (availability rows from the old Excel, e.g. jr@ctdtechs.com) are linked to an employee by
+- Existing interviewers (availability rows from the old Excel, e.g. jr@yourcompany.com) are linked to an employee by
   email; with no match HR gets a to-do to link or create the employee.
 """
 

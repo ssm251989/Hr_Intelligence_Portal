@@ -145,7 +145,12 @@ def test_card_events(db_session, owner, receiver):
 
     sub, _ = _sub(db_session, owner, ["card.created", "card.decided"])
     a = _application(db_session, owner)
-    start = datetime.now(timezone.utc)
+    # Part 34.1: a card's created_at is the database's now() - the start of the transaction, which in a test is the
+    # whole rolled-back test transaction - so the cursor is set from that clock, not the wall clock (it failed whenever
+    # the fixtures took more than a second)
+    from sqlalchemy import text
+
+    start = db_session.execute(text("select now()")).scalar()
     state_set(db_session, LIVE, hooks.CURSOR, {"at": (start - timedelta(seconds=1)).isoformat()})
     card = suggest(db_session, LIVE, agent="recruiter", kind="jd_draft", title="JD for X (Autopilot: job)", payload={"jd_text": "x"},
                    reviewer_permission="recruitment.job.edit", entity_type="application", entity_id=a.id, reviewer_user_id=owner.id)

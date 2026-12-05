@@ -972,6 +972,15 @@ def test_second_consecutive_no_overlap_flags_manual_scheduling_instead_of_loopin
 # real render path end to end instead of a since-deleted pure function. ---
 
 
+def _brand_name(db_session) -> str:
+    """Part 34.1: the header shows the company's own display name in capitals (org.display_name, or the generic
+    fallback) - read it the way the app does instead of expecting the dev company's name."""
+    from app.platform.comms.theme import get_theme_and_org_context
+    from app.platform.tenancy.context import require_current_tenant
+
+    return get_theme_and_org_context(db_session, require_current_tenant())["org"]["display_name"].upper()
+
+
 def test_interviewer_email_html_interpolates_candidate_job_and_date_with_a_cta_link(db_session):
     _subject, _text, html = neg._render_negotiation_email(
         db_session, "recruitment.negotiation.interviewer_offer",
@@ -985,7 +994,7 @@ def test_interviewer_email_html_interpolates_candidate_job_and_date_with_a_cta_l
     assert "26 Aug 2026" in html
     assert 'href="https://ctdhr.example.com/interview-negotiation/tok123"' in html
     assert "Choose Your Available Slots" in html
-    assert "CTD TECHS" in html
+    assert _brand_name(db_session) in html
     assert "expires in 5 days" in html
     assert html.strip().lower().startswith("<!doctype html>")
 
@@ -1002,7 +1011,7 @@ def test_candidate_email_html_interpolates_job_with_a_cta_link(db_session):
     assert "Backend Engineer" in html
     assert 'href="https://ctdhr.example.com/interview-negotiation/tok456"' in html
     assert "Choose Your Available Slots" in html
-    assert "CTD TECHS" in html
+    assert _brand_name(db_session) in html
     assert "expires in 5 days" in html
 
 
@@ -1372,7 +1381,7 @@ def test_get_negotiation_page_renders_the_pick_two_form(client, db_session, tmp_
     response = client.get(f"/interview-negotiation/{row.token}")
 
     assert response.status_code == 200
-    assert "CTD TECHS" in response.text
+    assert _brand_name(db_session) in response.text
     assert "Interview Scheduling" in response.text
     assert "None of these work for me" in response.text
     assert "Submit My Selections" in response.text

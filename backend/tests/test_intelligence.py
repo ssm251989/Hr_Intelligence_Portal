@@ -260,7 +260,12 @@ def test_copilot_uncited_answer_is_not_shown(db_session, monkeypatch):
     _policy(db_session)
     _fake_gateway(monkeypatch, text="You get 30 days of leave.")  # no citation
     monkeypatch.setattr(CopilotService, "helpdesk_on", lambda self: True)  # Part 22.1: without Helpdesk it is an HR hand-over
-    user = _user(db_session, permissions=["copilot.chat.view"])
+    # Part 22.1: the hand-over is a ticket draft only when there is a ticket category and the person may raise tickets
+    # (otherwise it goes to HR) - set both up here instead of relying on the dev company's masters / roles
+    from app.platform.metadata import masters
+
+    masters.create_value(db_session, TENANT, type_code="ticket_category", code=f"cat_{uuid.uuid4().hex[:6]}", label_i18n={"en": "General"})
+    user = _user(db_session, permissions=["copilot.chat.view", "helpdesk.self.create"])
     answer = CopilotService(db_session, TENANT, user).ask("How many days of casual leave per year?")
     assert answer["handover"] is True and "30 days" not in answer["answer"]
     assert answer["draft"]["action"] == "raise_ticket"

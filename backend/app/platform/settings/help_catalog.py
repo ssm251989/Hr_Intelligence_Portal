@@ -150,7 +150,7 @@ HELP: dict[str, tuple[str, str]] = {
     "employees.after_exit.days": ("Days after the exit is completed before the hiring data moves (0 = straight away).", "Exits, Recycle bin"),
     "employees.after_exit.categories": ("Which hiring data moves to the Recycle bin on exit.", "Exits, Recycle bin"),
     "employees.on_onboarding_complete": ("When onboarding completes: 'approve' = the agent prepares the employee and HR approves with one click; 'automatic' = created straight away.", "Onboarding > Mark as joined, Employees"),
-    "employees.email.domain": ("The domain of company email addresses (e.g. ctdtechs.com). Empty = the domain your admins sign in with.", "New employees' company email"),
+    "employees.email.domain": ("The domain of company email addresses (e.g. yourcompany.com). Empty = the domain your admins sign in with.", "New employees' company email"),
     "employees.email.pattern": ("How a company email address is made, e.g. {first}.{last} -> kishore.gunda.", "New employees' company email"),
     "employees.email.fallbacks": ("Patterns tried when the first address is taken, e.g. {first}.{l}, {first}.{last}{n}.", "New employees' company email"),
     "employees.default_roles": ("App roles every new employee gets.", "New employees' app account"),

@@ -71,7 +71,7 @@ function exampleFor(field: PortalField): string {
   if (/ifsc/.test(k)) return "HDFC0001234";
   if (/account/.test(k)) return "123456789012";
   if (/phone|mobile/.test(k)) return "+91 98765 43210";
-  if (/email/.test(k) || field.format === "email") return "ananya.rao@gmail.com";
+  if (/email/.test(k) || field.format === "email") return "ananya.rao@example.com";
   if (/pin|postal|zip/.test(k)) return "600040";
   if (/aadhaar|aadhar/.test(k)) return "1234 5678 9012";
   if (/city/.test(k)) return "Chennai";

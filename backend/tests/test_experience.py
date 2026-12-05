@@ -112,7 +112,8 @@ def test_disabled_module_api_returns_404(client, db_session, monkeypatch):
     monkeypatch.setattr(modules, "enabled_modules", lambda db, tenant: {m.code for m in modules.MODULES if m.always_on} | {"assets"})
     response = client.get("/api/v1/performance/cycles")
     assert response.status_code == 404 and response.json()["detail"]["code"] == "MODULE_DISABLED"
-    assert client.get("/api/v1/service-desk/me/assets").status_code == 200
+    # the admin list, not /me/assets: that one answers 404 "not linked to an employee" for a login with no employee row
+    assert client.get("/api/v1/service-desk/assets").status_code == 200
 
 
 def test_bootstrap_nav_follows_modules_and_permissions(client, db_session):

@@ -135,7 +135,7 @@ export function StartDialog({ open, offers, onClose, onCreated }: { open: boolea
               <TextField label={t("onboarding.start.first")} placeholder={t("onboarding.start.first_ph")} value={first} onChange={(e) => setFirst(e.target.value)} fullWidth required helperText={t("onboarding.start.first_hint")} />
               <TextField label={t("onboarding.start.last")} placeholder={t("onboarding.start.last_ph")} value={last} onChange={(e) => setLast(e.target.value)} fullWidth helperText={t("onboarding.start.optional")} />
             </Stack>
-            <TextField type="email" label={t("onboarding.start.email")} placeholder="ananya.rao@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} required helperText={t("onboarding.start.email_hint")} />
+            <TextField type="email" label={t("onboarding.start.email")} placeholder="ananya.rao@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required helperText={t("onboarding.start.email_hint")} />
             <TextField
               type="date" label={t("onboarding.start.date")} value={date} onChange={(e) => setDate(e.target.value)} required
               slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: todayIso() } }} helperText={t("onboarding.start.date_hint")}

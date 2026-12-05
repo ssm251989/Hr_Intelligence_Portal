@@ -85,7 +85,7 @@ const SECTION_OF: Record<string, string> = {
 
 const EXAMPLES: Record<string, string> = {
   pan: "ABCDE1234F", bank_ifsc: "HDFC0001234", bank_account_number: "123456789012", phone: "+91 98765 43210", emergency_phone: "+91 98765 43210",
-  personal_email: "ananya.rao@gmail.com", pin_code: "600040", aadhaar: "1234 5678 9012", city: "Chennai",
+  personal_email: "ananya.rao@example.com", pin_code: "600040", aadhaar: "1234 5678 9012", city: "Chennai",
 };
 
 /** What the dialog shows for a built-in step. `onChanged` reloads the portal (progress). */

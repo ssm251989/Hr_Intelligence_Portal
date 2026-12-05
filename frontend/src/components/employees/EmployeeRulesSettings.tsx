@@ -112,7 +112,7 @@ export default function EmployeeRulesSettings() {
       setBusy(false);
     }
   };
-  const example = s.pattern.replace("{first}", "kishore").replace("{last}", "gunda").replace("{f}", "k").replace("{l}", "g") + "@" + (s.domain || "ctdtechs.com");
+  const example = s.pattern.replace("{first}", "asha").replace("{last}", "verma").replace("{f}", "a").replace("{l}", "v") + "@" + (s.domain || "yourcompany.com");
 
   return (
     <Stack spacing={2} data-testid="employee-rules">
@@ -121,7 +121,7 @@ export default function EmployeeRulesSettings() {
 
       <Section title={t("er.email.title")} hint={t("er.email.hint")}>
         <Stack direction={{ xs: "column", md: "row" }} spacing={1.5}>
-          <TextField label={t("er.email.domain")} placeholder="ctdtechs.com" value={s.domain} onChange={(e) => setS({ ...s, domain: e.target.value })} />
+          <TextField label={t("er.email.domain")} placeholder="yourcompany.com" value={s.domain} onChange={(e) => setS({ ...s, domain: e.target.value })} />
           <TextField select label={t("er.email.pattern")} value={PATTERNS.includes(s.pattern) ? s.pattern : "custom"} sx={{ minWidth: 200 }}
             onChange={(e) => setS({ ...s, pattern: e.target.value === "custom" ? s.pattern : e.target.value })}>
             {PATTERNS.map((p) => <MenuItem key={p} value={p}>{p}</MenuItem>)}
