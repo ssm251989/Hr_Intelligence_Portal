@@ -108,7 +108,7 @@ export default function LettersPanel({ employeeId, canCreate, context }: { emplo
             <SectionCard emoji="magic" title={t("people.letters.make_title")}>
               {templates === null ? <Skeleton variant="rounded" height={56} /> : templates.length === 0 ? (
                 <EmptyState compact illustration="signed-document" title={t("people.letters.no_templates")}
-                  action={<Button variant="outlined" component={RouterLink} to="/settings">{t("people.letters.open_settings")}</Button>} />
+                  action={<Button variant="outlined" component={RouterLink} to="/settings/onboarding/letters">{t("people.letters.open_settings")}</Button>} />
               ) : (
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "flex-start" }}>
                   <TextField select fullWidth size="small" label={t("people.letters.which")} value={picked} onChange={(e) => setPicked(e.target.value)} helperText={t("people.letters.which_hint")}>

@@ -207,7 +207,7 @@ export function OfficesWidget({ editing }: { editing?: boolean }) {
     <WidgetCard title={t("home.w.offices")} sub={t("home.w.offices_sub")} emoji="world_map" editing={editing}>
       {data === null ? <Loading /> : data === false ? <Failed /> : data.offices.length === 0 ? (
         <EmptyState compact illustration="map" title={t("home.offices.empty")}
-          action={<Button variant="outlined" component={RouterLink} to="/settings#core-hr">{t("home.offices.add")}</Button>} />
+          action={<Button variant="outlined" component={RouterLink} to="/settings/company/offices">{t("home.offices.add")}</Button>} />
       ) : (
         <Suspense fallback={<Loading />}><PlacesMap kind="offices" height={240} /></Suspense>
       )}

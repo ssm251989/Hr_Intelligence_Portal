@@ -194,7 +194,7 @@ export default function OrgChartCanvas({ loadLevel }: { loadLevel: (rootPosition
     return (
       <Card>
         <EmptyState illustration="team-spirit" title={t("people.org.empty")} hint={t("people.org.empty_hint")}
-          action={<Button variant="contained" component={RouterLink} to="/settings">{t("people.org.empty_action")}</Button>} />
+          action={<Button variant="contained" component={RouterLink} to="/settings/onboarding/org">{t("people.org.empty_action")}</Button>} />
       </Card>
     );
   }

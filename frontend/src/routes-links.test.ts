@@ -41,4 +41,17 @@ describe("in-app links", () => {
     }
     expect(bad).toEqual([]);
   });
+
+  // "Set up templates" / "Set up positions" / "Set up online signing" opened the Settings home, where people had to
+  // hunt for the page. Only the menu and the Settings pages themselves ("All settings") may open the home.
+  it("outside the menu and Settings, a link into Settings opens the page that does the job", () => {
+    const bad: string[] = [];
+    for (const f of files(SRC)) {
+      const rel = path.relative(SRC, f).replace(/\\/g, "/");
+      if (/^(layout|pages\/settings)\//.test(rel)) continue;
+      const text = fs.readFileSync(f, "utf-8");
+      for (const m of text.matchAll(LINK)) if ((m[1] ?? m[2]).replace(/\/$/, "") === "/settings") bad.push(rel);
+    }
+    expect(bad).toEqual([]);
+  });
 });
