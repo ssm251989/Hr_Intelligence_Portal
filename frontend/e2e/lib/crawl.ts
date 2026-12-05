@@ -268,7 +268,8 @@ export async function clickAll(page: Page, take: () => Problem[], o: { area: str
       // dropdown / menu: pick each option once
       if (overlays.listbox || overlays.menu) {
         const optRole = overlays.listbox ? "option" : "menuitem";
-        const names = (await page.locator(`[role="${optRole}"]:not([aria-disabled="true"]):not(.Mui-disabled)`).filter({ visible: true }).allInnerTexts()).map((s) => s.trim()).filter(Boolean).slice(0, 8);
+        // a menu row holding a text box ("Save current as ...") is a form, not an option to pick
+        const names = (await page.locator(`[role="${optRole}"]:not([aria-disabled="true"]):not(.Mui-disabled):not(:has(input, textarea))`).filter({ visible: true }).allInnerTexts()).map((s) => s.trim()).filter(Boolean).slice(0, 8);
         row.detail = `${optRole === "option" ? "dropdown" : "menu"}: ${names.length} options`;
         const optProblems: string[] = [];
         for (const [i, name] of names.entries()) {

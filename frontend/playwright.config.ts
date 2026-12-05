@@ -25,7 +25,7 @@ export default defineConfig({
   // one browser at a time: this PC is short on memory, and the crawler walks pages in order
   workers: 1,
   fullyParallel: false,
-  timeout: 60 * 60 * 1000,
+  timeout: 3 * 60 * 60 * 1000, // Part 34.3: "admin - admin" walks every Settings page (over an hour)
   expect: { timeout: 10_000 },
   reporter: [["list"]],
   outputDir: "e2e/results/playwright",
