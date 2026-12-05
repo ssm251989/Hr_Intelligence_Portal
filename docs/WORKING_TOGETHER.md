@@ -64,8 +64,11 @@ Then on GitHub: **Compare & pull request** into `KG-Development` and ask the oth
    merge revision (`alembic merge heads -m "merge"`), then runs `alembic upgrade head`.
 3. **Settings, menu and translations** (`bootstrap_definitions.py`, `modules.py`, `i18n/*.ts`) are shared
    files. Only add lines, do not reorder, and pull before editing them.
-4. **Before every pull request:** backend `pytest -q` (no new failures) and frontend `npm run build`
-   (i18n check and tsc must pass).
+4. **Before every pull request:** backend `pytest -q` (no new failures; run it in batches of ~10 files on a
+   small PC), frontend `npx vitest run` and `npm run build` (i18n check and tsc must pass), and the click
+   crawler (Part 34) on the sandbox company: `cd frontend && npm run e2e && npm run e2e:report`, then read
+   `docs/ui/PART34_CLICK_REPORT.md` - no new "error", "dead" or "wrong page" rows. How to start it (API on
+   :8010 with Mailpit, web on :5174, role sign-ins): `frontend/e2e/README.md`.
 5. **Each developer has their own local database.** Never share a `.env` or point at the other
    person's database.
 6. **Using Claude Code:** give each Part prompt (`docs/PARTxx_*.txt`) to one person only, and start it

@@ -41,6 +41,8 @@ This invites `e2e.recruiter@example.com`, `e2e.hiring-manager@example.com` and `
 
 For the employee role it uses an active sandbox employee who already has a login. If there is none, it sends the first active employee the app invite, the same "Send app invite" button HR uses. If the sandbox has no active employee, the employee role is skipped and the specs mark it as skipped.
 
+It also switches page tours off for each of these people (the same "Don't show tours again" setting a person can choose), because a tour covers the buttons on a first visit.
+
 It then writes the sign-in tokens to `e2e/.auth/tokens.json`, which is git-ignored. It refuses to run against any company that isn't a sandbox or e2e company. Windows can't resolve `sandbox.localhost`, so the script connects to 127.0.0.1 and sends the host name as a header. Chromium resolves it by itself.
 
 **Browser:** Playwright's own Chromium (`npx playwright install chromium`). If that build isn't downloaded, the newest `chromium-*` in the Playwright browser folder is used. Set `E2E_CHROME=<path to chrome.exe>` to choose one.
@@ -62,13 +64,21 @@ npm run e2e:report                                 # -> docs/ui/PART34_CLICK_REP
 
 Results build up in `e2e/results/` (`pages.jsonl`, `clicks.jsonl`, and `shots/` with a screenshot of every failure). Delete the folder to start a fresh report.
 
+## What it never clicks
+
+- Buttons that change data (delete, send, approve, reject, save, publish ...): listed as "skipped".
+- Options in a dropdown inside a table row (a person's role, a row's status). Those save as soon as you pick. The first crawl changed two sandbox roles this way; they were put back through the Users API.
+- Greyed-out options ("No saved views yet").
+
+Clicking the tab or link of the page you are already on is fine ("already on this page"), not "dead".
+
 ## Expected destinations
 
 `npm run e2e:map` (`e2e/tools/route-map.mjs`) reads the code and writes `e2e/route-map.json` and `docs/ui/PART34_ROUTE_MAP.md`. It covers the menu (`backend/app/platform/modules.py` and `src/layout/navConfig.ts`), the Settings catalog, the router, and every `to=` / `href=` / `navigate()` / `go()`.
 
 A click is a **wrong page** when:
-- its label is in the map and it lands somewhere else; or
-- an "Open"-style button inside a card opens a Settings page that shares no word with the card's title. That's how the old "Logo & colours > Open -> Email templates" bug shows up.
+- its label is in the map and it lands somewhere else (plain labels such as "Open" or "Read" are not looked up: the card decides); or
+- an "Open"-style button inside a card opens a Settings page that shares no word with the card's title or the button's own words. That's how the old "Logo & colours > Open -> Email templates" bug shows up.
 
 ## Before every pull request
 
