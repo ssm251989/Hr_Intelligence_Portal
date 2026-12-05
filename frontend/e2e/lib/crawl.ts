@@ -35,6 +35,15 @@ export interface PageRow {
   problems: Problem[]; english?: string[]; overflow?: number; screenshot?: string;
 }
 
+/** What the page shows: its HTML plus every field's value (React keeps typed values out of the HTML). The whole text,
+ *  not its length - "Move down" swaps two questions and the length stays the same. */
+async function snapshot(page: Page, scope: string): Promise<string> {
+  return page.locator(scope).evaluate((el) => el.innerHTML + "|" + [...el.querySelectorAll("input, textarea, select")].map((f) => {
+    const i = f as HTMLInputElement;
+    return i.type === "checkbox" || i.type === "radio" ? String(i.checked) : i.value;
+  }).join(",")).catch(() => "");
+}
+
 export function resetResults() {
   fs.mkdirSync(SHOTS, { recursive: true });
 }
@@ -174,6 +183,8 @@ async function targets(page: Page, scope: string): Promise<Target[]> {
     for (const el of Array.from(root.querySelectorAll(sel))) {
       if (!visible(el) || (el as HTMLButtonElement).disabled || el.getAttribute("aria-disabled") === "true") continue;
       if (el.closest('[aria-hidden="true"]')) continue;
+      // a chip whose only action is its little "x" (remove) is a label: MUI still marks it role=button
+      if (el.classList.contains("MuiChip-deletable") && !el.classList.contains("MuiChip-clickable")) continue;
       const role = el.getAttribute("role") || (el.tagName === "A" ? "link" : el.tagName === "SELECT" ? "combobox" : "button");
       const name = (el.getAttribute("aria-label") || (el as HTMLElement).innerText || el.getAttribute("title") || "").replace(/\s+/g, " ").trim().slice(0, 80);
       if (!name) continue;
@@ -249,8 +260,14 @@ export async function clickAll(page: Page, take: () => Problem[], o: { area: str
         append(CLICKS, { ...row, result: "skipped", detail: "not on the page after reload" });
         continue;
       }
+      if (!(await el.isEnabled().catch(() => true))) {
+        // greyed out right now, usually by an earlier click on this page (Save waits for a valid change, "Move up" on
+        // the first row) - the button is behaving, not broken
+        append(CLICKS, { ...row, result: "skipped", detail: "greyed out at this moment (by an earlier click on this page)" });
+        continue;
+      }
       take();
-      const beforeHtml = (await page.locator(scope).innerHTML().catch(() => "")).length;
+      const beforeHtml = await snapshot(page, scope);
       let requests = 0;
       const onReq = (r: { url: () => string }) => { if (/\/api\//.test(r.url())) requests++; };
       page.on("request", onReq);
@@ -341,7 +358,7 @@ export async function clickAll(page: Page, take: () => Problem[], o: { area: str
           row.detail += " - dialog would not close (Escape / Cancel)";
         }
       } else {
-        const afterHtml = (await page.locator(scope).innerHTML().catch(() => "")).length;
+        const afterHtml = await snapshot(page, scope);
         const changed = afterHtml !== beforeHtml || requests > 0 || after !== pageHeading || Boolean(newTab);
         if (!changed && t.current) row.detail = "already on this page";
         else if (!changed && t.kind !== "switch") {

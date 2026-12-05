@@ -81,3 +81,19 @@ export function watch(page: Page) {
     },
   };
 }
+
+/** A signed-in person's language is their own saved setting on the server (bootstrap `locale`, Part 15 C) - the browser's
+ *  "hrms.locale" only counts before sign-in. Save it the way the profile menu does (PUT /api/v1/me/preferences), from
+ *  inside the app so the call goes to the same API with the same sign-in. Call again with "en" when done. */
+export async function saveLanguage(page: Page, role: Role, locale: Locale) {
+  const token = tokenFor(role);
+  if (!token) return;
+  const api: string = JSON.parse(fs.readFileSync(AUTH, "utf-8")).api;
+  if (!page.url().startsWith("http")) await page.goto("/login"); // a fresh tab (about:blank) can't call the API
+  const status = await page.evaluate(
+    async ([base, tok, loc]) =>
+      (await fetch(`${base}/api/v1/me/preferences`, { method: "PUT", headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" }, body: JSON.stringify({ locale: loc }) })).status,
+    [api, token, locale] as const,
+  );
+  if (status >= 400) throw new Error(`could not save language ${locale} for ${role}: ${status}`);
+}
