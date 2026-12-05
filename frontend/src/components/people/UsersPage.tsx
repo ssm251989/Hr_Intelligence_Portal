@@ -80,7 +80,7 @@ export default function UsersPage() {
                     <Typography variant="caption">{u.email}</Typography>
                   </TableCell>
                   <TableCell>
-                    <TextField select size="small" value={u.role} disabled={busy} onChange={(e) => run(() => http.patch(`/api/v1/ui/users/${u.id}`, { role: e.target.value }), t("users.role_changed"))} sx={{ minWidth: 160 }}>
+                    <TextField select size="small" value={u.role} disabled={busy || u.is_me} title={u.is_me ? t("users.own_role") : undefined} onChange={(e) => run(() => http.patch(`/api/v1/ui/users/${u.id}`, { role: e.target.value }), t("users.role_changed"))} sx={{ minWidth: 160 }}>
                       {ROLES.map((r) => <MenuItem key={r} value={r}>{t(`users.role.${r}`)}</MenuItem>)}
                     </TextField>
                     {u.roles.length > 0 && <Typography variant="caption" sx={{ display: "block" }}>{u.roles.join(", ")}</Typography>}

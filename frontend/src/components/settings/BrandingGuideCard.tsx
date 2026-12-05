@@ -12,6 +12,18 @@ import { Emoji } from "../../ui-kit";
 // Part 15.4 Settings: "Company & branding" -- a live look at what people see today (name,
 // mark, colours from the company's theme) and where each part is changed. The editors
 // themselves stay in their existing panels.
+// Part 34.0: each step says where its editor really is -- `to` is a Settings page (a LEGACY id), `anchor` an
+// element on this same page (the logo & colours editor sits right under this card, in CommunicationsPanel "brand").
+export const BRAND_EDITOR_ANCHOR = "brand-theme-editor";
+
+type Step = { emoji: string; title: string; hint: string; to?: string; anchor?: string };
+
+export const BRANDING_STEPS: Step[] = [
+  { emoji: "building", title: "settingsPage.branding.name_title", hint: "settingsPage.branding.name_hint", to: "company" },
+  { emoji: "sparkles", title: "settingsPage.branding.colours_title", hint: "settingsPage.branding.colours_hint", anchor: BRAND_EDITOR_ANCHOR },
+  { emoji: "clapper", title: "settingsPage.branding.media_title", hint: "settingsPage.branding.media_hint", to: "media" },
+];
+
 export default function BrandingGuideCard({ onOpen }: { onOpen: (categoryId: string) => void }) {
   const theme = useTheme();
   const f = theme.palette.fresh;
@@ -23,11 +35,13 @@ export default function BrandingGuideCard({ onOpen }: { onOpen: (categoryId: str
     { key: "settingsPage.branding.swatch_sun", colour: f.sun },
     { key: "settingsPage.branding.swatch_sky", colour: f.sky },
   ];
-  const steps = [
-    { emoji: "building", title: "settingsPage.branding.name_title", hint: "settingsPage.branding.name_hint", to: "all" },
-    { emoji: "sparkles", title: "settingsPage.branding.colours_title", hint: "settingsPage.branding.colours_hint", to: "communications" },
-    { emoji: "clapper", title: "settingsPage.branding.media_title", hint: "settingsPage.branding.media_hint", to: "media" },
-  ];
+  const open = (s: Step) => {
+    if (s.anchor) {
+      const el = document.getElementById(s.anchor);
+      el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      el?.focus?.({ preventScroll: true });
+    } else if (s.to) onOpen(s.to);
+  };
   return (
     <Stack spacing={2}>
       <Card sx={{ p: 2.5, background: `linear-gradient(120deg, ${f.brandSoft}, ${f.surface} 70%)` }}>
@@ -47,7 +61,7 @@ export default function BrandingGuideCard({ onOpen }: { onOpen: (categoryId: str
           ))}
         </Stack>
       </Card>
-      {steps.map((s) => (
+      {BRANDING_STEPS.map((s) => (
         <Card key={s.title} sx={{ p: 2 }}>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ xs: "flex-start", sm: "center" }}>
             <Emoji name={s.emoji} size={26} />
@@ -55,7 +69,7 @@ export default function BrandingGuideCard({ onOpen }: { onOpen: (categoryId: str
               <Typography sx={{ fontWeight: 700 }}>{t(s.title)}</Typography>
               <Typography sx={{ color: f.muted, fontSize: 13 }}>{t(s.hint)}</Typography>
             </Box>
-            <Button variant="outlined" size="small" onClick={() => onOpen(s.to)}>{t("settingsPage.branding.open")}</Button>
+            <Button variant="outlined" size="small" onClick={() => open(s)}>{t("settingsPage.branding.open")}</Button>
           </Stack>
         </Card>
       ))}

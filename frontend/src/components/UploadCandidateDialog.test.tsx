@@ -7,7 +7,9 @@ import UploadCandidateDialog from "./UploadCandidateDialog";
 const uploadMock = vi.fn();
 const parseResumeMock = vi.fn();
 
-vi.mock("../api/client", () => ({
+// Part 34.1c: keep the real module (apiUrl, ApiError, ...) and replace only the APIs this test drives
+vi.mock("../api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/client")>()),
   candidatesApi: {
     upload: (...args: unknown[]) => uploadMock(...args),
     parseResume: (...args: unknown[]) => parseResumeMock(...args),

@@ -16,6 +16,8 @@ export const ROLE_MATRIX = {
   // Same gating as POST /applications/{id}/message -- viewing the HR Inbox list is not
   // admin-only, only configuring the mailbox's SMTP/IMAP settings (hrIntegrationWrite) is.
   hrInboxView: ["recruiter", "hiring_manager", "admin"],
+  // Mirrors ui_jd_screening_router.py (score the talent pool against a pasted job description)
+  jdScreening: ["recruiter", "admin"],
 } satisfies Record<string, UserRole[]>;
 
 export function roleAllows(role: UserRole | undefined, allowed: readonly UserRole[]): boolean {

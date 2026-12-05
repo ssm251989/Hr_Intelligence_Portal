@@ -129,7 +129,7 @@ export default function SetupWizardPage() {
       {notice && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice(null)}>{notice}</Alert>}
       {progress?.complete && <Alert severity="success" sx={{ mb: 2 }}>{t("setup.complete")}</Alert>}
 
-      {!progress || !values ? <CircularProgress aria-label={t("setup.loading")} /> : step && (
+      {!progress || !values ? (error ? null : <CircularProgress aria-label={t("setup.loading")} />) : step && ( /* Part 34.3: no endless spinner after a failed load */
         <Card>
           <CardContent>
             <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>

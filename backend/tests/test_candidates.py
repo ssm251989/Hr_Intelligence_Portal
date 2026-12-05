@@ -110,7 +110,7 @@ def test_parse_resume_updates_parsed_fields(client, db_session, monkeypatch):
         "education": [{"degree": "B.Tech", "institution": "IIT", "year": 2019}],
         "work_history": [{"company": "Acme", "title": "Engineer", "start": "2020", "end": "2024"}],
     }
-    monkeypatch.setattr("app.candidates.router.parse_resume", lambda raw_text: fake_parsed)
+    monkeypatch.setattr("app.candidates.router.parse_resume", lambda raw_text, **_kw: fake_parsed)
 
     resume_bytes = _make_docx_bytes("Jane Doe\njane@example.com")
     upload_response = client.post(
@@ -150,7 +150,7 @@ def test_parse_resume_extracts_embedded_photo_from_docx(client, monkeypatch):
         "education": [],
         "work_history": [],
     }
-    monkeypatch.setattr("app.candidates.router.parse_resume", lambda raw_text: fake_parsed)
+    monkeypatch.setattr("app.candidates.router.parse_resume", lambda raw_text, **_kw: fake_parsed)
 
     photo_bytes = _make_image_bytes()
     resume_bytes = _make_docx_bytes_with_photo("Jane Doe\njane@example.com", photo_bytes)
@@ -171,7 +171,7 @@ def test_parse_resume_extracts_embedded_photo_from_docx(client, monkeypatch):
 
 
 def test_parse_resume_without_embedded_photo_leaves_photo_path_null(client, monkeypatch):
-    monkeypatch.setattr("app.candidates.router.parse_resume", lambda raw_text: {"full_name": "Jane Doe"})
+    monkeypatch.setattr("app.candidates.router.parse_resume", lambda raw_text, **_kw: {"full_name": "Jane Doe"})
 
     resume_bytes = _make_docx_bytes("Jane Doe\njane@example.com")
     upload_response = client.post(
@@ -192,7 +192,7 @@ def test_parse_resume_photo_extraction_failure_does_not_break_parsing(client, mo
     # down with it -- the endpoint should still succeed with the real parsed fields, just
     # without a photo.
     fake_parsed = {"full_name": "Jane Doe", "email": "jane@example.com"}
-    monkeypatch.setattr("app.candidates.router.parse_resume", lambda raw_text: fake_parsed)
+    monkeypatch.setattr("app.candidates.router.parse_resume", lambda raw_text, **_kw: fake_parsed)
     monkeypatch.setattr(
         "app.candidates.router.extract_photo",
         lambda file_bytes, filename: (_ for _ in ()).throw(RuntimeError("boom")),
@@ -222,7 +222,7 @@ def test_download_photo_not_found_returns_404(client, db_session):
 
 
 def test_parse_resume_ai_failure_returns_502(client, monkeypatch):
-    def fake_parse_resume(raw_text):
+    def fake_parse_resume(raw_text, **_kw):  # Part 18.27: file_bytes= / filename= for OCR
         raise ResumeParsingError("Failed to parse resume: AI service timed out")
 
     monkeypatch.setattr("app.candidates.router.parse_resume", fake_parse_resume)
@@ -314,7 +314,7 @@ def test_get_candidate_inferred_gender_null_when_no_name_yet(client):
 
 def test_parse_resume_response_includes_inferred_gender(client, monkeypatch):
     monkeypatch.setattr(
-        "app.candidates.router.parse_resume", lambda raw_text: {"full_name": "Priya Sharma", "email": "priya@example.com"}
+        "app.candidates.router.parse_resume", lambda raw_text, **_kw: {"full_name": "Priya Sharma", "email": "priya@example.com"}
     )
 
     resume_bytes = _make_docx_bytes("Priya Sharma")

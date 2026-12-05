@@ -48,7 +48,11 @@ def _to_read(hr_integration) -> HrIntegrationRead:
 def get_hr_inbox_settings(
     db: Session = Depends(get_db), current_user: User = Depends(require_roles("admin")),
 ):
-    return _to_read(get_hr_integration(db))
+    # Part 34.3: reading never writes. A shared-RLS company (the sandbox) can't see the one-row table (Part 30
+    # decision 3, unchanged until the AWS phase), and creating it here hit the duplicate id -> 500 on Mailboxes.
+    from app.models.hr_integration import HrIntegration
+
+    return _to_read(db.get(HrIntegration, 1) or HrIntegration(id=1))
 
 
 @router.put("/hr-inbox/settings", response_model=HrIntegrationRead)

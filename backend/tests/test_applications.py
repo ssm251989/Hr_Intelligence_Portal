@@ -227,7 +227,9 @@ def test_candidate_detail_screened_status_offers_both_shortlist_decisions(client
     assert actions["shortlist_reject"]["confirm"] is True
 
 
-def test_candidate_detail_hr_selected_offers_schedule_navigate_and_validate_salary_one_click(client, db_session):
+def test_candidate_detail_hr_selected_offers_only_schedule_interview(client, db_session):
+    # Part 18.28: salary is checked only AFTER the interview -- "Validate salary" at Shortlisted made a candidate look
+    # interviewed and selected, so a shortlisted candidate's only next step is the interview
     job = _make_job(db_session)
     candidate = _make_candidate(db_session)
     application = _make_application_with_status(db_session, job, candidate, "hr_selected")
@@ -235,10 +237,9 @@ def test_candidate_detail_hr_selected_offers_schedule_navigate_and_validate_sala
     body = client.get(f"/applications/{application.id}/candidate-detail").json()
     actions = {a["key"]: a for a in body["next_actions"]}
 
+    assert list(actions) == ["schedule_interview"]
     assert actions["schedule_interview"]["kind"] == "navigate"
     assert actions["schedule_interview"]["route"] == f"/interviews?jobId={job.id}"
-    assert actions["validate_salary"]["kind"] == "one_click"
-    assert actions["validate_salary"]["endpoint"] == f"/applications/{application.id}/validate-salary"
 
 
 def test_candidate_detail_interview_selected_offers_only_validate_salary(client, db_session):

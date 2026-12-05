@@ -72,7 +72,8 @@ def eligible_interviewers_for_job(_path, job_title: str, job=None) -> list[str]:
     finally:
         db.close()
     for name, email in members:
-        _NAME_TO_EMAIL[(str(tenant.tenant_id), name.strip().lower())] = email
+        if "@" in email:  # Part 34.1: a member that is not an email address has no email on file
+            _NAME_TO_EMAIL[(str(tenant.tenant_id), name.strip().lower())] = email
     return [name for name, _email in members]
 
 
@@ -90,7 +91,7 @@ def email_for_interviewer(_path, interviewer_name: str) -> Optional[str]:
     try:
         row = (db.query(InterviewerAvailability).filter(InterviewerAvailability.tenant_id == tenant.tenant_id)
                .filter(InterviewerAvailability.interviewer_name.ilike(interviewer_name.strip())).first())
-        return row.interviewer_email if row else None
+        return row.interviewer_email if row and "@" in (row.interviewer_email or "") else None
     finally:
         db.close()
 

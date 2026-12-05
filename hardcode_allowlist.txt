@@ -27,3 +27,85 @@ backend/app/interview_scheduling/negotiation_router.py:\x23(14532d|1a1f36|1b8a5a
 backend/app/platform/comms/api_router.py:\x23(1a1f36|1b8a5a|3a4257|eef0f5|eef1f6|ffffff) # Generic neutral/status design-system colors for the candidate/employee preferences page -- the brand-tied gradient/primary accent already comes from the tenant's brand_theme via {{PRIMARY}}/{{GRADIENT_FROM}}/{{GRADIENT_TO}} placeholders (same pattern as negotiation_router.py's own entry above). Same class of exclusion as frontend/src/theme's own already-neutral palette.
 
 backend/app/platform/workflow/api_router.py:\x23(1a1a1a|333333|eef1f6|ffffff) # Generic neutral status-page colors for the action-link result page (Part 5B) -- same "no brand tie at all, same class as frontend/src/theme's own neutral palette" reasoning as confirm_router.py's own entry above; this page has no brand_theme/org.display_name context to render with (a bare token-resolution result, not a tenant-branded shell).
+
+# ---- Part 34.1 (2026-12-05): entries for features added after Part 4 ----
+#
+# CTD Techs is the PLATFORM VENDOR, not a tenant: Part 19.2 (module activation codes go to CTD Techs, platform-level,
+# never editable by a company; approvers must be @ctdtechs.com), Part 28 (self sign-up: CTD Techs approves the modules)
+# and Part 32 (licence: CTD's signed approval, the CTD console, platform mail). The vendor's name, its console and its
+# default approver / platform sender are platform values by owner decision. Tenant-facing samples that used CTD's own
+# data (employee e-mail example, setup hint, help text) were replaced with neutral placeholders in Part 34.1.
+backend/app/core/config.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/main.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/experience/modules_router.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/models/company_module.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/activation.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/platform_mail.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/signup.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/signup_router.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/module_status.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/module_registry.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/links.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/licence/api.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/licence/codes.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/licence/config.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/licence/state.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/install/provision.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/install/validate.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/install/wizard.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/tenancy/models_cp.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/connectors/providers/google_workspace.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/connectors/providers/microsoft_365.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/platform/letters/design.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+backend/app/superadmin/router.py:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+frontend/src/api/client.ts:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+frontend/src/api/licenceApi.ts:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+frontend/src/api/modulesApi.ts:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+frontend/src/components/licence/CtdRequestBox.tsx:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+frontend/src/components/licence/LicencePanel.tsx:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+frontend/src/components/modules/ActivationConsole.tsx:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+frontend/src/components/modules/ModulePicker.tsx:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+frontend/src/components/modules/SignupsConsole.tsx:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+frontend/src/i18n/pages/licence.ts:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+frontend/src/i18n/pages/modules19.ts:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+frontend/src/i18n/pages/part28.ts:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+frontend/src/layout/AppLayout.tsx:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+frontend/src/pages/SetupWizardPage.tsx:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+frontend/src/pages/SignupPage.tsx:(?i)ctd\s*techs|ctdtechs # Platform vendor (Parts 19.2 / 28 / 32), not tenant data - see the block note above.
+
+# .xlsx as a FILE FORMAT: imports/exports and their sample files (employees, budgets, scoring rules, agencies, interviewer
+# pools, AI cost report, BGV pack, setup wizard). Part 1's .xlsx rule targeted the one company's hard-wired Excel tracker
+# path; a generic download name or an accept=".xlsx" filter is not client data.
+backend/app/bgv/vendors.py:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+backend/app/experience/setup_wizard.py:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+backend/app/experience/ui_budgets_router.py:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+backend/app/experience/ui_employees_router.py:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+backend/app/experience/ui_genai_router.py:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+backend/app/experience/ui_interviewers_router.py:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+backend/app/recruitment/agency_router.py:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+backend/app/recruitment/scoring/api_router.py:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+frontend/src/api/employeesApi.ts:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+frontend/src/components/interviews/ExcelTrackerImport.tsx:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+frontend/src/components/salary/FinanceDashboard.tsx:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+frontend/src/components/scoring/ScoringRulesEditor.tsx:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+frontend/src/i18n/pages/insights.ts:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+frontend/src/i18n/pages/interviewers.ts:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+frontend/src/i18n/pages/scoring.ts:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+frontend/src/i18n/pages/setup.ts:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+frontend/src/pages/SetupWizardPage.tsx:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+frontend/src/pages/agency/AgenciesPage.tsx:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+frontend/src/pages/employees/EmployeesPage.tsx:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+frontend/src/pages/genai/GenAIUsagePage.tsx:\.xlsx # File format of a generic import / export / sample file, not a client's file path - see the block note above.
+
+# Neutral palettes of self-contained HTML (offer e-sign page, celebration e-mails, install wizard, letter design). The
+# brand colour comes from the tenant's brand_theme; 0E7C66 (hex) is the same no-brand-yet scaffold default as theme.py's entry.
+backend/app/offers/esign.py:\x23[0-9a-fA-F]{6} # Generic neutral/status palette or the no-brand scaffold default; brand colour is tenant data from brand_theme.
+backend/app/platform/comms/celebrate.py:\x23[0-9a-fA-F]{6} # Generic neutral/status palette or the no-brand scaffold default; brand colour is tenant data from brand_theme.
+backend/app/platform/install/wizard.py:\x23[0-9a-fA-F]{6} # Generic neutral/status palette or the no-brand scaffold default; brand colour is tenant data from brand_theme.
+backend/app/platform/letters/design.py:\x23[0-9a-fA-F]{6} # Generic neutral/status palette or the no-brand scaffold default; brand colour is tenant data from brand_theme.
+
+backend/app/experience/home_router.py:@router\.\w+\("/home/ # A URL route (/api/v1/home/...), not a /home/<user> folder.
+backend/app/platform/install/windows.py:C:\\\\(Program Files|Users\\\\Public|ProgramData) # Windows' own system folders: installer fallbacks when the environment variable is missing, and the default install folder shown as an example; no user's folder.
+backend/app/platform/install/wizard.py:C:\\\\Program Files # Windows' Program Files fallback for the installer's default folder; no user's folder.
+frontend/src/components/ConnectionsPanel.tsx:smtp\.gmail\.com # Provider hint in an empty field (Gmail's public SMTP/IMAP host names), not a configured value.
+frontend/src/components/ConnectionsPanel.tsx:root_path: "C:\\\\hrms # Placeholder example for an empty "storage folder" field, not a configured path.

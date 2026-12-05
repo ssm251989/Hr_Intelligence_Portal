@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from openpyxl import load_workbook
 
+from tests.roster_helpers import add_pool, app_roster, email_for  # noqa: F401 -- app_roster is autouse
 from app.core.crypto import encrypt
 from app.integrations.google_calendar import format_ist_datetime
 from app.interview_scheduling import confirmation as interview_confirmation
@@ -98,11 +99,11 @@ def _disconnect_hr_smtp(db_session) -> None:
 
 
 def _setup_pool(tmp_path, job_title, interviewer_name):
+    """Part 17.12: the pool lives in the app (tests/roster_helpers.py); the tracker path is still passed along by the
+    flow but no longer read."""
     path = tmp_path / "tracker.xlsx"
     ensure_tracker_file(path)
-    workbook = load_workbook(path)
-    workbook[INTERVIEWER_POOL_SHEET].append([job_title, interviewer_name])
-    workbook.save(path)
+    add_pool(job_title, [interviewer_name])
     return path
 
 
@@ -274,20 +275,7 @@ def test_confirm_token_success_advances_application_and_creates_event(db_session
     assert len(others) == 2
     assert all(t.invalidated_at is not None for t in others)
 
-    workbook = load_workbook(tracker_path)
-    rows = list(workbook[INTERVIEW_LOG_SHEET].iter_rows(min_row=2, values_only=True))
-    header = [c.value for c in next(workbook[INTERVIEW_LOG_SHEET].iter_rows(min_row=1, max_row=1))]
-    status_col = header.index("Status")
-    confirmed_time_col = header.index("Final Scheduled Time")
-    preferred_time_col = header.index("Candidate Preferred Time")
-    expected_time = format_ist_datetime(chosen["slot_time"])
-    matching = [r for r in rows if r[preferred_time_col] == expected_time]
-    assert len(matching) == 1
-    assert matching[0][status_col] == "Confirmed"
-    assert matching[0][confirmed_time_col] == expected_time
-
-    not_selected = [r for r in rows if r[status_col] == "Slot Not Selected by Candidate"]
-    assert len(not_selected) == 2
+    # Part 17.12: no Excel Interview Log any more -- the tokens above and the Interview row are the record
 
 
 def test_confirm_token_creates_interview_row_tagged_auto(db_session, tmp_path, monkeypatch):
@@ -487,9 +475,12 @@ def test_propose_interview_slots_syncs_interviewer_pool_for_other_published_jobs
         hr_integration=None, actor="recruiter@example.com",
     )
 
-    pool = read_interviewer_pool(tracker_path)
-    assert pool[other_job.title] == []  # added by the sync, left blank for a human to fill in
-    assert pool[job_title] == ["Solo Interviewer"]  # this job's own pre-existing row untouched
+    # Part 17.12: the pool lives in the app, so there is no Excel sheet to keep in step any more -- the sync is a
+    # no-op that says so, and the tracker file is left as it was
+    from app.interview_scheduling import roster
+
+    assert roster.sync_interviewer_pool_job_titles(db_session, tracker_path) == {"synced": 0, "source": "app"}
+    assert other_job.title not in read_interviewer_pool(tracker_path)
 
 
 # --- HTTP layer ---
@@ -541,7 +532,7 @@ def test_propose_slots_endpoint_requires_hr_smtp_configured(client, db_session, 
     response = client.post(f"/interview-scheduling/applications/{application.id}/propose-slots")
 
     assert response.status_code == 400
-    assert "SMTP" in response.json()["detail"]
+    assert "HR mailbox isn't connected" in response.json()["detail"]  # Part 18.28: plain-language messages
 
 
 def test_propose_slots_endpoint_requires_hr_selected_status(client, db_session, tmp_path):
@@ -554,7 +545,9 @@ def test_propose_slots_endpoint_requires_hr_selected_status(client, db_session, 
     assert response.status_code == 400
 
 
-def test_propose_slots_endpoint_requires_tracker_configured(client, db_session):
+def test_propose_slots_endpoint_without_tracker_or_pool_says_no_interviewer(client, db_session):
+    """Part 17.12: an Excel tracker is no longer needed (the pool is in the app). With no tracker and no pool for the
+    job, the endpoint answers 409 "No interviewer is free" -- not the old 400 "tracker not configured"."""
     settings_row = db_session.get(InterviewSchedulingSettings, 1)
     if settings_row:
         settings_row.tracker_path = None
@@ -565,7 +558,8 @@ def test_propose_slots_endpoint_requires_tracker_configured(client, db_session):
     application = _make_application(db_session, job, candidate)
 
     response = client.post(f"/interview-scheduling/applications/{application.id}/propose-slots")
-    assert response.status_code == 400
+    assert response.status_code == 409
+    assert response.json()["detail"].startswith("No interviewer is free")
 
 
 def test_propose_slots_endpoint_requires_auth(anonymous_client, db_session):

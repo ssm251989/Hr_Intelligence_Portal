@@ -23,6 +23,16 @@ from app.platform.tenancy.context import TENANT_1_ID, TenantContext
 TENANT = TenantContext(tenant_id=TENANT_1_ID, slug="tenant1-test", isolation="dedicated_db")
 
 
+def _code_prefix(db_session) -> str:
+    """Part 34.1: the company may have its own employee-ID pattern (Settings > Onboarding > Employee ID, e.g. the dev
+    company's "CTD-{SEQ:4}"); a new code starts with that pattern's fixed part, else with the built-in "EMP-"."""
+    from app.core_hr.employees import DEFAULT_EMPLOYEE_CODE_PATTERN, EMPLOYEE_CODE_SEQUENCE_KEY
+    from app.models.metadata import Sequence
+
+    row = db_session.query(Sequence).filter(Sequence.tenant_id == TENANT.tenant_id, Sequence.key == EMPLOYEE_CODE_SEQUENCE_KEY).first()
+    return (row.pattern if row else DEFAULT_EMPLOYEE_CODE_PATTERN).split("{")[0]
+
+
 def _make_employee(db_session, **kwargs) -> Employee:
     return employees_service.create_employee(db_session, TENANT, first_name=kwargs.pop("first_name", "Asha"), **kwargs)
 
@@ -32,7 +42,7 @@ def _make_employee(db_session, **kwargs) -> Employee:
 
 def test_create_employee_auto_generates_employee_code(db_session):
     employee = _make_employee(db_session, last_name="Rao")
-    assert employee.employee_code.startswith("EMP-")
+    assert employee.employee_code.startswith(_code_prefix(db_session))
     assert employee.status == "pre_hire"
 
 
@@ -277,11 +287,11 @@ def test_create_batch_rejects_unsupported_entity(db_session):
 # ---- API router ----
 
 
-def test_api_create_and_get_employee(client):
+def test_api_create_and_get_employee(client, db_session):
     created = client.post("/api/v1/core-hr/employees", json={"first_name": "Ravi", "last_name": "Kumar"})
     assert created.status_code == 201
     body = created.json()
-    assert body["employee_code"].startswith("EMP-")
+    assert body["employee_code"].startswith(_code_prefix(db_session))
 
     fetched = client.get(f"/api/v1/core-hr/employees/{body['id']}")
     assert fetched.status_code == 200

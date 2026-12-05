@@ -382,6 +382,8 @@ def test_linkedin_connect_returns_auth_url_as_json(client, monkeypatch):
         return "https://www.linkedin.com/oauth/v2/authorization?fake=1"
 
     monkeypatch.setattr("app.integrations.router.build_linkedin_authorization_url", fake_build_authorization_url)
+    # Part 34.3: the link is only built when a LinkedIn app is set up on the server
+    monkeypatch.setattr("app.core.config.settings.LINKEDIN_CLIENT_ID", "test-client-id")
 
     response = client.get("/integrations/linkedin/connect")
 

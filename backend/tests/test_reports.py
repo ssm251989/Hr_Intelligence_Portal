@@ -943,10 +943,11 @@ def test_candidates_dashboard_stats_avg_match_score(client, db_session):
     # against), so reconstruct the expected value from a direct DB query taken before
     # mutating -- robust against a shared, already-populated database, same idea as
     # test_jobs_dashboard_stats_hires_this_month_and_avg_time_to_hire's prior_sum trick.
+    # Part 17.4 (one Match score): the card averages the score decisions are made on -- composite_score when the
+    # application has one, else match_score (app/reports/stats.py avg_match_score_as_of).
+    score = func.coalesce(Application.composite_score, Application.match_score)
     prior_count, prior_sum = (
-        db_session.query(func.count(Application.match_score), func.coalesce(func.sum(Application.match_score), 0))
-        .filter(Application.match_score.isnot(None))
-        .one()
+        db_session.query(func.count(score), func.coalesce(func.sum(score), 0)).filter(score.isnot(None)).one()
     )
 
     job = _make_job(db_session)

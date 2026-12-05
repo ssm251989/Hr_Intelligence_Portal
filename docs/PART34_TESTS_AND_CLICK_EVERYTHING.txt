@@ -1,0 +1,65 @@
+PART 34 - FIX THE OLD TESTS + CLICK EVERY BUTTON, LINK AND DROPDOWN (2026-11-24)
+Owner: "test each element: if I click login it works or not. Settings > Company > Branding & logo > Logo &
+colours > Open goes to Email templates. Check each button, each redirect page, each dropdown - everything."
+Repo: hr-portal-work, remote `portal`, branch kishore/part-34. Work on the SANDBOX company (ctd-techs-sandbox) or a
+fresh test company for anything that changes data; never change live ctd-techs data except to read.
+
+STANDING RULES (same for Parts 33-38)
+- First message: `git status`, `git log --oneline -5`; quote the output.
+- One branch per part from the latest KG-Development:
+  git checkout KG-Development && git pull portal KG-Development && git checkout -b kishore/part-34
+- All mail goes to Mailpit, never a real email. Start Mailpit only when a step sends mail.
+- Memory is short on this PC: run backend tests file by file or in batches of ~10 files; never two heavy jobs at once.
+- Never commit secrets, real candidate data or a private key. The repo is PUBLIC.
+- Agents call the same service functions the screens use; decisions about a person stay cards.
+- Keep ai.provider = anthropic. Commit per block "part-34.N: <block>". Push the branch, give the user the pull
+  request link (base KG-Development) with a short description. Do not merge.
+- Order (owner, 2026-11-24): 33 -> 34 -> 35 -> 36 -> 37 -> 38. Finish one part before starting the next.
+
+KNOWN BUG TO FIX FIRST (34.0)
+  frontend/src/components/settings/BrandingGuideCard.tsx: the "Logo & colours" step has to: "communications",
+  which settings/catalog.tsx maps to communication/templates (Email templates). Find where the logo upload and the
+  brand colours are really edited (LogoUploader / DesignSettings / company branding page) and point the step there;
+  check the other two steps ("name" -> all, "media" -> company/media) land on the right page too. Add a test.
+
+34.1 THE OLD AUTOMATED TESTS (165 backend + 3 frontend)
+  a. List the 165 failing backend tests by file and reason (written for an older screen/rule, renamed setting,
+     fixture problem, real bug). Put the list in docs/ui/PART34_TESTS.md.
+  b. Fix each: update the test when the app's behaviour changed ON PURPOSE (quote the part / decision that changed
+     it); fix the APP when the test shows a real bug (add a note). Never delete a test just to make it pass; if
+     one really no longer applies, say why in the list.
+  c. The 3 frontend tests (theme-from-bootstrap x2, UploadCandidateDialog): their mock of ../api/client lacks apiUrl /
+     ApiError - fix the mocks.
+  d. Goal: full backend suite 0 failed (run in batches); vitest 0 failed. Quote before/after counts.
+
+34.2 CLICK EVERYTHING (Playwright, real browser, real backend + Mailpit)
+  a. Build frontend/e2e/ (Playwright, already installed on the PC? if not: npm i -D @playwright/test, and
+     `npx playwright install chromium`). One spec per menu area. Roles: admin, HR/recruiter, hiring manager,
+     interviewer, employee, and signed-out (careers page, candidate links, login, forgot password, set password).
+  b. A crawler test that, for each role:
+     - opens every menu item and every sub-page in the Settings catalog (settings/catalog.tsx) and every tab;
+     - on each page clicks every button, link, tab, menu item and card "Open", opens every dropdown / select and
+       picks each option once (read-only pages; for forms, fill valid sample data and submit on the sandbox
+       company), opens and closes every dialog;
+     - records for every click: where it went (URL), what it was expected to open (the button's label / the
+       catalog entry), page errors, console errors, failed API calls (4xx/5xx), blank screens, text "undefined" /
+       "NaN" / raw translation keys, spinners that never stop (>15 s).
+  c. Expected destinations: generate a map (docs/ui/PART34_ROUTE_MAP.md) of label -> expected page from the code
+     (navConfig, settings catalog, router routes, buttons with `to=`/navigate()). A click that lands on a page
+     whose title doesn't match its label = a WRONG REDIRECT (like the logo one).
+  d. Language check: repeat the menu walk in Hindi and Tamil; flag English words left on the page.
+  e. Phone width (390 px): every page loads, no sideways scrolling, menu opens.
+  f. Output: docs/ui/PART34_CLICK_REPORT.md - one row per element: page, element, role, result (OK / wrong page /
+     error / dead), screenshot path for every failure. Totals at the top.
+
+34.3 FIX WHAT THE CLICKS FOUND
+  Fix every wrong redirect, dead button, error and broken dropdown. Each fix gets a Playwright or unit test that
+  fails before the fix. Re-run 34.2 until the report shows 0 failures (or each remaining one has a written
+  reason the owner must decide).
+
+34.4 KEEP IT RUNNING
+  - `npm run e2e` script; a short README in frontend/e2e/ (how to start backend + Mailpit + web, how to run one area).
+  - Add the crawler to docs/WORKING_TOGETHER.md "before every pull request" (at least the area you changed).
+
+34.5 FINISH: counts before/after (backend, vitest, clicks), commit per area, push, pull request link.
+Expect this part to take several sessions; commit after each area so nothing is lost if memory runs out.

@@ -14,6 +14,8 @@ same real pool row (comma-separated, preserving order) rather than replacing it.
 """
 
 import shutil
+
+import pytest
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -43,57 +45,93 @@ REAL_POOL_JOB_TITLE = "Automation Anywhere Architect"
 REAL_POOL_INTERVIEWER = "Kishore"
 
 
+# Part 34.1: Part 17.12 moved the interviewer pool, emails and availability out of the Excel tracker into the app
+# (app/interview_scheduling/roster.py: interviewer_pools + interviewer_availability). These helpers keep their old
+# names and arguments but build the same pool in the app's tables, inside the test's own rolled-back transaction:
+#   pool row for REAL_POOL_JOB_TITLE        -> an InterviewerPool matched by skill (the job title), members in order
+#   Mails-sheet entry (name -> email)        -> an InterviewerAvailability row (name, email)
+#   "busy this week" Interview Log row       -> that person's days marked unavailable for the next two weeks
+# Every other pool of the dev company is switched off for the test, and the roster reads through the test's session.
+REAL_POOL_EMAIL = "kishore.interviewer@example.com"
+_ROSTER: dict = {}
+
+
+@pytest.fixture(autouse=True)
+def _app_roster(db_session, monkeypatch):
+    from app.interview_scheduling import roster
+    from app.models.interviewer_pool import InterviewerPool
+    from app.platform.tenancy.context import TENANT_1_ID
+
+    class _Shared:  # the roster's own SessionLocal() would not see this test's uncommitted rows
+        def __getattr__(self, name):
+            return getattr(db_session, name)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(roster, "_session", lambda: _Shared())
+    monkeypatch.setattr(roster, "_NAME_TO_EMAIL", {})
+    db_session.query(InterviewerPool).filter(InterviewerPool.tenant_id == TENANT_1_ID).update({"active": False})
+    db_session.flush()
+    _ROSTER.clear()
+    _ROSTER["db"] = db_session
+    yield
+    _ROSTER.clear()
+
+
+def _availability(name: str, email: str):
+    from app.models.interviewer_availability import InterviewerAvailability
+
+    db = _ROSTER["db"]
+    row = db.query(InterviewerAvailability).filter(InterviewerAvailability.interviewer_email == email).first()
+    if row is None:
+        row = InterviewerAvailability(interviewer_email=email, interviewer_name=name)
+        db.add(row)
+    row.interviewer_name = name
+    row.weekly_pattern_json, row.exceptions_json = {}, []
+    row.max_interviews_per_day = row.max_interviews_per_week = None
+    db.flush()
+    return row
+
+
 def _real_tracker_copy(tmp_path) -> Path:
-    """Copies the real interview_tracker_sample.xlsx, then trims its Interviewer Pool row
-    for REAL_POOL_JOB_TITLE down to just REAL_POOL_INTERVIEWER. The checked-in file's own
-    pool row actually lists two more names (Suresh A, Jagadeesh) from real usage -- harmless
-    to this suite's "one real interviewer" invariant (see module docstring) back when a pool
-    interviewer had to resolve to a registered User to be reachable, since neither has one
-    and both were silently skipped. Now that reachability is decided purely by the Mails
-    sheet + interviewer_busy_this_week (see app/interview_scheduling/negotiation.py's own
-    docstring), both resolve to a real Mails-sheet email and would otherwise silently
-    intercept offers these tests expect to reach a busy-Kishore fallback or a test-added
-    interviewer instead. Trimmed here, on the per-test copy only -- the checked-in file
-    itself is never touched -- so every test's own _extend_pool_with call still appends
-    cleanly on top of a single-name baseline."""
-    dest = tmp_path / "interview_tracker_sample.xlsx"
-    shutil.copy(REAL_TRACKER_PATH, dest)
-    workbook = load_workbook(dest)
-    sheet = workbook[INTERVIEWER_POOL_SHEET]
-    for row in sheet.iter_rows(min_row=2):
-        if row[0].value and str(row[0].value).strip().lower() == REAL_POOL_JOB_TITLE.lower():
-            row[1].value = REAL_POOL_INTERVIEWER
-            break
-    workbook.save(dest)
-    return dest
+    """The job's pool with just REAL_POOL_INTERVIEWER (and their email) in it."""
+    from app.models.interviewer_pool import InterviewerPool
+
+    db = _ROSTER["db"]
+    pool = InterviewerPool(name=f"Test pool {uuid.uuid4().hex[:6]}", skills_json=[REAL_POOL_JOB_TITLE], member_emails_json=[REAL_POOL_EMAIL])
+    db.add(pool)
+    _availability(REAL_POOL_INTERVIEWER, REAL_POOL_EMAIL)
+    db.flush()
+    _ROSTER["pool"] = pool
+    return tmp_path / "interview_tracker_sample.xlsx"  # kept as an argument for the flow; never read
 
 
 def _extend_pool_with(tracker_path: Path, extra_names: list[str]) -> None:
-    """Appends `extra_names` (comma-separated, preserving order) onto the real pool row's
-    existing "Eligible Interviewers" cell for REAL_POOL_JOB_TITLE -- so "Kishore" (the real
-    data) always walks first, and test-only names walk after, in a real multi-interviewer
-    pool rather than an invented one."""
-    workbook = load_workbook(tracker_path)
-    sheet = workbook[INTERVIEWER_POOL_SHEET]
-    for row in sheet.iter_rows(min_row=2):
-        if row[0].value and str(row[0].value).strip().lower() == REAL_POOL_JOB_TITLE.lower():
-            existing = [n.strip() for n in str(row[1].value or "").split(",") if n.strip()]
-            row[1].value = ", ".join(existing + extra_names)
-            break
-    workbook.save(tracker_path)
+    """Adds people to the end of the pool, in order. Until _add_mail_entry gives one an email they stand in the pool
+    by name only (no email on file)."""
+    pool = _ROSTER["pool"]
+    pool.member_emails_json = list(pool.member_emails_json or []) + list(extra_names)
+    _ROSTER["db"].flush()
 
 
 def _add_mail_entry(tracker_path: Path, name: str, email: str) -> None:
-    workbook = load_workbook(tracker_path)
-    workbook[MAILS_SHEET].append([name, email])
-    workbook.save(tracker_path)
+    pool = _ROSTER["pool"]
+    pool.member_emails_json = [email if str(m).strip().lower() == name.strip().lower() else m for m in pool.member_emails_json or []]
+    _availability(name, email)
+    _ROSTER["db"].flush()
 
 
 def _mark_busy_this_week(tracker_path: Path, interviewer_name: str, when: datetime) -> None:
-    append_interview_log_row(
-        tracker_path,
-        {"Assigned Interviewer": interviewer_name, "Status": "Confirmed", "Candidate Preferred Time": format_ist_datetime(when)},
-    )
+    from app.models.interviewer_availability import InterviewerAvailability
+
+    db = _ROSTER["db"]
+    email = REAL_POOL_EMAIL if interviewer_name == REAL_POOL_INTERVIEWER else None
+    q = db.query(InterviewerAvailability)
+    row = (q.filter(InterviewerAvailability.interviewer_email == email) if email else q.filter(InterviewerAvailability.interviewer_name.ilike(interviewer_name))).first()
+    start = when.date() if isinstance(when, datetime) else when
+    row.exceptions_json = [{"date": (start + timedelta(days=i)).isoformat(), "available": False} for i in range(-1, 15)]
+    db.flush()
 
 
 def _configure_tracker(db_session, tracker_path: Path) -> None:
@@ -424,10 +462,11 @@ def test_pool_interviewer_with_no_mail_entry_is_skipped_as_no_email_on_file(db_s
         .filter(AuditLog.entity_id == application.id, AuditLog.action == "interview_negotiation_interviewer_attempt")
         .all()
     )
-    outcomes_by_name = {entry.details["interviewer"]: entry.details["outcome"] for entry in attempts}
-    assert outcomes_by_name[REAL_POOL_INTERVIEWER] == "busy_this_week"
-    assert outcomes_by_name[unreachable_name] == "no_email_on_file"
-    assert outcomes_by_name[reachable_name] == "offer_sent"
+    # a pool member with no email stands in the pool by name only (the roster keeps such names in lower case)
+    outcomes_by_name = {entry.details["interviewer"].lower(): entry.details["outcome"] for entry in attempts}
+    assert outcomes_by_name[REAL_POOL_INTERVIEWER.lower()] == "busy_this_week"
+    assert outcomes_by_name[unreachable_name.lower()] == "no_email_on_file"
+    assert outcomes_by_name[reachable_name.lower()] == "offer_sent"
 
 
 def test_confirmed_interview_for_a_no_user_account_interviewer_gets_plaintext_fields_and_confirmation_email(
@@ -575,11 +614,7 @@ def test_valid_interviewer_submission_starts_the_candidate_round(db_session, tmp
     )
     assert started_entry is not None
 
-    workbook = load_workbook(tracker_path)
-    log_rows = list(workbook["Interview Log"].iter_rows(min_row=2, values_only=True))
-    header = [cell.value for cell in next(workbook["Interview Log"].iter_rows(min_row=1, max_row=1))]
-    status_col = header.index("Status")
-    assert any(row_vals[status_col] == "Awaiting Candidate Response" for row_vals in log_rows)
+    # Part 17.12: no Excel Interview Log any more -- the audit log / negotiation rows above are the record
 
 
 # --- decline falls back to the next interviewer / day+1 retry -- unchanged fallback ---
@@ -665,11 +700,7 @@ def test_both_days_exhausted_flags_the_application_for_manual_scheduling(db_sess
     )
     assert manual_flag is not None
 
-    workbook = load_workbook(tracker_path)
-    log_rows = list(workbook["Interview Log"].iter_rows(min_row=2, values_only=True))
-    header = [cell.value for cell in next(workbook["Interview Log"].iter_rows(min_row=1, max_row=1))]
-    status_col = header.index("Status")
-    assert any(row[status_col] == "Manual Scheduling Required" for row in log_rows)
+    # Part 17.12: no Excel Interview Log any more -- the audit log / negotiation rows above are the record
 
 
 # --- the live bug this session found: once flagged for manual scheduling, retry must
@@ -714,7 +745,8 @@ def test_flagged_for_manual_scheduling_becomes_retriable_after_retry_negotiation
     # cleared specifically by retry_negotiation, never by simply re-running the trigger.
     bare_outcome, bare_reason = neg.attempt_auto_negotiate_interview_slots(db_session, application, recruiter)
     assert bare_outcome is None
-    assert bare_reason == "Application is flagged for manual scheduling and needs a human to pick it up"
+    # Part 18.28: plain-language reasons
+    assert bare_reason == "No interviewer could be found automatically, so this interview needs to be booked by hand."
 
     # check_retry_eligibility correctly keeps saying ELIGIBLE throughout -- this whole
     # mechanism exists specifically to un-stick an application flagged this way.
@@ -795,7 +827,8 @@ def test_overlap_earliest_wins_when_both_sides_pick_identically(db_session, tmp_
     assert all(email["identity"] == "hr-shared-token" for email in sent)
 
     confirmation_emails = sent[2:]
-    assert {email["to"] for email in confirmation_emails} == {interviewer_user.email, candidate.email}
+    # the confirmation goes to the email the pool has for the interviewer (Part 17.12), not a user account's
+    assert {email["to"] for email in confirmation_emails} == {REAL_POOL_EMAIL, candidate.email}
     for email in confirmation_emails:
         assert email["subject"] == f"Interview confirmed: {job.title}"
         assert email["attachment"] is not None
@@ -939,6 +972,15 @@ def test_second_consecutive_no_overlap_flags_manual_scheduling_instead_of_loopin
 # real render path end to end instead of a since-deleted pure function. ---
 
 
+def _brand_name(db_session) -> str:
+    """Part 34.1: the header shows the company's own display name in capitals (org.display_name, or the generic
+    fallback) - read it the way the app does instead of expecting the dev company's name."""
+    from app.platform.comms.theme import get_theme_and_org_context
+    from app.platform.tenancy.context import require_current_tenant
+
+    return get_theme_and_org_context(db_session, require_current_tenant())["org"]["display_name"].upper()
+
+
 def test_interviewer_email_html_interpolates_candidate_job_and_date_with_a_cta_link(db_session):
     _subject, _text, html = neg._render_negotiation_email(
         db_session, "recruitment.negotiation.interviewer_offer",
@@ -952,7 +994,7 @@ def test_interviewer_email_html_interpolates_candidate_job_and_date_with_a_cta_l
     assert "26 Aug 2026" in html
     assert 'href="https://ctdhr.example.com/interview-negotiation/tok123"' in html
     assert "Choose Your Available Slots" in html
-    assert "CTD TECHS" in html
+    assert _brand_name(db_session) in html
     assert "expires in 5 days" in html
     assert html.strip().lower().startswith("<!doctype html>")
 
@@ -969,7 +1011,7 @@ def test_candidate_email_html_interpolates_job_with_a_cta_link(db_session):
     assert "Backend Engineer" in html
     assert 'href="https://ctdhr.example.com/interview-negotiation/tok456"' in html
     assert "Choose Your Available Slots" in html
-    assert "CTD TECHS" in html
+    assert _brand_name(db_session) in html
     assert "expires in 5 days" in html
 
 
@@ -1081,7 +1123,7 @@ def test_skips_gracefully_and_logs_a_clear_reason_when_hr_smtp_is_not_configured
     outcome, reason = neg.attempt_auto_negotiate_interview_slots(db_session, application, recruiter)
 
     assert outcome is None
-    assert reason is not None and "SMTP" in reason and "not configured" in reason
+    assert reason is not None and "HR mailbox isn't connected" in reason  # Part 18.28: plain-language reasons
     assert sent == []
 
     skipped = (
@@ -1091,8 +1133,7 @@ def test_skips_gracefully_and_logs_a_clear_reason_when_hr_smtp_is_not_configured
         .first()
     )
     assert skipped is not None
-    assert "SMTP" in skipped.details["reason"]
-    assert "not configured" in skipped.details["reason"]
+    assert "HR mailbox isn't connected" in skipped.details["reason"]  # Part 18.28: plain-language reasons
 
     # No orphaned negotiation state was left behind either -- the skip happens before any
     # row is created.
@@ -1293,14 +1334,11 @@ def test_start_candidate_round_does_not_write_tracker_row_or_audit_log_on_send_f
     )
     assert started_entry is None
 
-    workbook = load_workbook(tracker_path)
-    log_rows = list(workbook["Interview Log"].iter_rows(min_row=2, values_only=True))
-    header = [cell.value for cell in next(workbook["Interview Log"].iter_rows(min_row=1, max_row=1))]
-    status_col = header.index("Status")
-    assert not any(row[status_col] == "Awaiting Candidate Response" for row in log_rows)
+    # Part 17.12: no Excel Interview Log any more -- the audit log / negotiation rows above are the record
+    assert _candidate_row(db_session, application) is None or _candidate_row(db_session, application).invalidated_at is not None
 
 
-def test_attempt_auto_negotiate_writes_send_failed_interview_log_row_on_smtp_error(db_session, tmp_path, monkeypatch):
+def test_attempt_auto_negotiate_records_send_failed_on_smtp_error(db_session, tmp_path, monkeypatch):
     from app.integrations.hr_email import SmtpError
 
     tracker_path = _real_tracker_copy(tmp_path)
@@ -1317,16 +1355,10 @@ def test_attempt_auto_negotiate_writes_send_failed_interview_log_row_on_smtp_err
     outcome, _reason = neg.attempt_auto_negotiate_interview_slots(db_session, application, recruiter)
     assert outcome is None
 
-    workbook = load_workbook(tracker_path)
-    sheet = workbook["Interview Log"]
-    header = [cell.value for cell in next(sheet.iter_rows(min_row=1, max_row=1))]
-    status_col = header.index("Status")
-    candidate_col = header.index("Candidate")
-    rows = list(sheet.iter_rows(min_row=2, values_only=True))
-    matching = [row for row in rows if row[status_col] == "Send Failed - Retry Needed"]
-
+    # Part 17.12: the "send failed - retry needed" mark is an audit-log entry now (no Excel Interview Log)
+    matching = db_session.query(AuditLog).filter(AuditLog.entity_id == application.id, AuditLog.action == neg.SEND_FAILED_ACTION).all()
     assert len(matching) == 1
-    assert matching[0][candidate_col] == candidate.full_name
+    assert matching[0].details["job_title"] == job.title
 
 
 # --- HTTP layer: GET renders the form, POST submits it ---
@@ -1349,7 +1381,7 @@ def test_get_negotiation_page_renders_the_pick_two_form(client, db_session, tmp_
     response = client.get(f"/interview-negotiation/{row.token}")
 
     assert response.status_code == 200
-    assert "CTD TECHS" in response.text
+    assert _brand_name(db_session) in response.text
     assert "Interview Scheduling" in response.text
     assert "None of these work for me" in response.text
     assert "Submit My Selections" in response.text
@@ -1498,7 +1530,7 @@ def test_reset_application_to_screening_clears_a_manual_scheduling_flag(db_sessi
 
     db_session.add(AuditLog(
         entity_type="application", entity_id=application.id,
-        action="interview_negotiation_manual_scheduling_required", actor="kg@ctdtechs.com",
+        action="interview_negotiation_manual_scheduling_required", actor=REAL_POOL_EMAIL,
         details={"job_title": job.title, "candidate_name": candidate.full_name},
     ))
     db_session.commit()
@@ -1574,7 +1606,7 @@ def test_retry_negotiation_rejected_when_status_is_not_shortlisted(db_session, t
     application = _make_application(db_session, job, candidate, status="screened")
 
     reason = neg.check_retry_eligibility(db_session, application)
-    assert reason == "Application is not in Shortlisted status"
+    assert reason == "This candidate isn't at the Shortlisted step, so there is no interview to arrange."  # Part 18.28
 
 
 def test_retry_negotiation_rejected_when_interview_already_exists(db_session, tmp_path):
@@ -1593,7 +1625,7 @@ def test_retry_negotiation_rejected_when_interview_already_exists(db_session, tm
     db_session.commit()
 
     reason = neg.check_retry_eligibility(db_session, application)
-    assert reason == "An interview has already been scheduled for this application"
+    assert reason == "An interview is already booked for this candidate."  # Part 18.28
 
 
 # --- check_retry_eligibility and attempt_auto_negotiate_interview_slots' own guard
@@ -1682,7 +1714,7 @@ def test_retry_negotiation_endpoint_surfaces_reason_on_a_skip(client, db_session
     assert response.status_code == 200
     body = response.json()
     assert body["outcome"] is None
-    assert body["reason"] == "HR mailbox's SMTP settings are not configured -- cannot send negotiation emails"
+    assert body["reason"] == "The HR mailbox isn't connected, so interview emails can't be sent. Connect it in Settings > Communication > Mailboxes."  # Part 18.28
 
 
 def test_retry_negotiation_endpoint_returns_409_tracker_locked_when_the_file_is_open(
@@ -1737,7 +1769,7 @@ def test_retry_negotiation_rejected_when_a_token_was_just_created(db_session, tm
     # -- genuinely may still be in flight, must not be treated as orphaned.
     reason = neg.check_retry_eligibility(db_session, application)
     assert reason is not None
-    assert "may still be in flight" in reason
+    assert "already arranging this interview" in reason  # Part 18.28
 
 
 def test_retry_negotiation_cleans_up_a_stale_orphaned_token_and_still_retries(db_session, tmp_path, monkeypatch):
@@ -1839,7 +1871,8 @@ def test_retry_negotiation_endpoint_rejects_when_an_interview_already_exists(
     response = client.post(f"/interview-scheduling/applications/{application.id}/retry-negotiation", headers=headers)
 
     assert response.status_code == 409
-    assert "already been scheduled" in response.json()["detail"]
+    # Part 18.28: the 409 carries a code, the plain message and the live scheduling status
+    assert response.json()["detail"]["message"] == "An interview is already booked for this candidate."
 
 
 # --- Part 8 section 6: negotiation mechanics from settings, busy_source dispatch --------
@@ -1921,7 +1954,7 @@ def test_negotiation_busy_source_internal_skips_a_busy_interviewer(db_session, t
 
     tomorrow = neg._tomorrow_ist(neg.datetime.now(neg.timezone.utc))
     upsert_availability(
-        db_session, _TENANT, interviewer_email="kg@ctdtechs.com", interviewer_name=REAL_POOL_INTERVIEWER,
+        db_session, _TENANT, interviewer_email=REAL_POOL_EMAIL, interviewer_name=REAL_POOL_INTERVIEWER,
         weekly_pattern={("mon", "tue", "wed", "thu", "fri", "sat", "sun")[tomorrow.weekday()]: False},
     )
 
@@ -1954,7 +1987,7 @@ def test_negotiation_busy_source_calendar_checks_the_interviewers_google_connect
 
     employee = employees_service.create_employee(db_session, _TENANT, first_name="Kishore", user_id=interviewer_user.id)
     upsert_availability(
-        db_session, _TENANT, interviewer_email="kg@ctdtechs.com", interviewer_name=REAL_POOL_INTERVIEWER,
+        db_session, _TENANT, interviewer_email=REAL_POOL_EMAIL, interviewer_name=REAL_POOL_INTERVIEWER,
         employee_id=employee.id,
     )
 
@@ -1977,4 +2010,4 @@ def test_negotiation_busy_source_calendar_checks_the_interviewers_google_connect
     # check_calendar_availability returned False (not available) -- Kishore is treated as
     # busy and the whole pool (just Kishore here) is exhausted for both tried days.
     assert outcome is None
-    assert "manually" in (reason or "")
+    assert "No interviewer was free" in (reason or "")  # Part 18.28: plain-language reasons

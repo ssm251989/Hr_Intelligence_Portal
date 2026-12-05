@@ -13,6 +13,11 @@ from app.models.job_role import JobRole
 from app.models.user import User
 
 
+# Part 17.8: the careers form asks for expected salary and notice period (required unless the company switches
+# recruitment.careers.ask_salary off), so every valid submission here carries them
+SALARY = {"expected_ctc": "1200000", "notice_period_days": "30"}
+
+
 def _make_docx_bytes(text: str) -> bytes:
     document = Document()
     document.add_paragraph(text)
@@ -151,7 +156,7 @@ def test_submit_application_success(anonymous_client, db_session):
 
     response = anonymous_client.post(
         "/public/apply",
-        data={"job_id": str(job.id), "consent": "true", "full_name": "Jordan Applicant", "email": "jordan@example.com", "phone": "555-0100"},
+        data={"job_id": str(job.id), "consent": "true", **SALARY, "full_name": "Jordan Applicant", "email": "jordan@example.com", "phone": "555-0100"},
         files={"resume": ("resume.docx", resume_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
     )
 
@@ -186,7 +191,7 @@ def test_submit_application_without_phone(anonymous_client, db_session):
 
     response = anonymous_client.post(
         "/public/apply",
-        data={"job_id": str(job.id), "consent": "true", "full_name": "No Phone Applicant", "email": "nophone@example.com"},
+        data={"job_id": str(job.id), "consent": "true", **SALARY, "full_name": "No Phone Applicant", "email": "nophone@example.com"},
         files={"resume": ("resume.docx", resume_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
     )
 
@@ -212,7 +217,7 @@ def test_submit_application_schedules_background_resume_parsing(anonymous_client
 
     response = anonymous_client.post(
         "/public/apply",
-        data={"job_id": str(job.id), "consent": "true", "full_name": "Some Applicant", "email": "some@example.com"},
+        data={"job_id": str(job.id), "consent": "true", **SALARY, "full_name": "Some Applicant", "email": "some@example.com"},
         files={"resume": ("resume.docx", resume_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
     )
 
@@ -229,7 +234,7 @@ def test_submit_application_against_unpublished_job_returns_404(anonymous_client
 
     response = anonymous_client.post(
         "/public/apply",
-        data={"job_id": str(job.id), "consent": "true", "full_name": "Applicant", "email": "applicant@example.com"},
+        data={"job_id": str(job.id), "consent": "true", **SALARY, "full_name": "Applicant", "email": "applicant@example.com"},
         files={"resume": ("resume.docx", resume_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
     )
 
@@ -241,7 +246,7 @@ def test_submit_application_against_nonexistent_job_returns_404(anonymous_client
 
     response = anonymous_client.post(
         "/public/apply",
-        data={"job_id": str(uuid.uuid4()), "consent": "true", "full_name": "Applicant", "email": "applicant@example.com"},
+        data={"job_id": str(uuid.uuid4()), "consent": "true", **SALARY, "full_name": "Applicant", "email": "applicant@example.com"},
         files={"resume": ("resume.docx", resume_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
     )
 
@@ -253,7 +258,7 @@ def test_submit_application_rejects_unsupported_file_type(anonymous_client, db_s
 
     response = anonymous_client.post(
         "/public/apply",
-        data={"job_id": str(job.id), "consent": "true", "full_name": "Applicant", "email": "applicant@example.com"},
+        data={"job_id": str(job.id), "consent": "true", **SALARY, "full_name": "Applicant", "email": "applicant@example.com"},
         files={"resume": ("resume.txt", b"plain text resume", "text/plain")},
     )
 
@@ -267,7 +272,7 @@ def test_submit_application_no_candidate_created_when_job_rejected(anonymous_cli
 
     anonymous_client.post(
         "/public/apply",
-        data={"job_id": str(job.id), "consent": "true", "full_name": "Applicant", "email": "applicant@example.com"},
+        data={"job_id": str(job.id), "consent": "true", **SALARY, "full_name": "Applicant", "email": "applicant@example.com"},
         files={"resume": ("resume.docx", resume_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
     )
 
@@ -297,7 +302,7 @@ def test_submit_application_disqualified_by_knockout_question_is_recorded_but_au
     response = anonymous_client.post(
         "/public/apply",
         data={
-            "job_id": str(job.id), "consent": "true", "full_name": "Knockout Applicant", "email": "knockout@example.com",
+            "job_id": str(job.id), "consent": "true", **SALARY, "full_name": "Knockout Applicant", "email": "knockout@example.com",
             "knockout_answers": '{"Are you authorized to work in this country?": "no"}',
         },
         files={"resume": ("resume.docx", resume_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
@@ -321,7 +326,7 @@ def test_public_endpoints_require_no_authentication(anonymous_client, db_session
     detail_response = anonymous_client.get(f"/public/jobs/{job.id}")
     apply_response = anonymous_client.post(
         "/public/apply",
-        data={"job_id": str(job.id), "consent": "true", "full_name": "Applicant", "email": "applicant@example.com"},
+        data={"job_id": str(job.id), "consent": "true", **SALARY, "full_name": "Applicant", "email": "applicant@example.com"},
         files={"resume": ("resume.docx", resume_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
     )
 
@@ -376,7 +381,7 @@ def test_submit_application_past_deadline_returns_400_not_404(anonymous_client, 
 
     response = anonymous_client.post(
         "/public/apply",
-        data={"job_id": str(job.id), "consent": "true", "full_name": "Late Applicant", "email": "late@example.com"},
+        data={"job_id": str(job.id), "consent": "true", **SALARY, "full_name": "Late Applicant", "email": "late@example.com"},
         files={"resume": ("resume.docx", resume_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
     )
 
@@ -421,7 +426,7 @@ def test_submit_application_triggers_owner_notification_when_enabled_and_connect
 
     response = anonymous_client.post(
         "/public/apply",
-        data={"job_id": str(job.id), "consent": "true", "full_name": "Notify Applicant", "email": "notify@example.com"},
+        data={"job_id": str(job.id), "consent": "true", **SALARY, "full_name": "Notify Applicant", "email": "notify@example.com"},
         files={"resume": ("resume.docx", resume_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
     )
 
@@ -438,7 +443,7 @@ def test_submit_application_before_deadline_still_succeeds(anonymous_client, db_
 
     response = anonymous_client.post(
         "/public/apply",
-        data={"job_id": str(job.id), "consent": "true", "full_name": "On Time Applicant", "email": "ontime@example.com"},
+        data={"job_id": str(job.id), "consent": "true", **SALARY, "full_name": "On Time Applicant", "email": "ontime@example.com"},
         files={"resume": ("resume.docx", resume_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
     )
 
@@ -453,7 +458,7 @@ def test_same_email_cannot_apply_twice_to_the_same_job(anonymous_client, db_sess
     resume = ("resume.docx", _make_docx_bytes("Dup Applicant"), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
 
     def apply(job_id, email):
-        return anonymous_client.post("/public/apply", data={"job_id": str(job_id), "consent": "true", "full_name": "Dup Applicant", "email": email,
+        return anonymous_client.post("/public/apply", data={"job_id": str(job_id), "consent": "true", **SALARY, "full_name": "Dup Applicant", "email": email,
                                                             "expected_ctc": "900000", "notice_period_days": "30"},
                                      files={"resume": resume})
 
@@ -462,3 +467,15 @@ def test_same_email_cannot_apply_twice_to_the_same_job(anonymous_client, db_sess
     assert second.status_code == 409 and "already applied" in second.json()["detail"]
     assert apply(other.id, "dup.applicant@example.com").status_code == 201
     assert db_session.query(Application).filter(Application.job_role_id == job.id).count() == 1
+
+
+def test_submit_application_without_salary_and_notice_is_refused(client, db_session):
+    # Part 17.8: required by default (recruitment.careers.ask_salary)
+    job = _make_job(db_session)
+    response = client.post(
+        "/public/apply",
+        data={"job_id": str(job.id), "consent": "true", "full_name": "Applicant", "email": "applicant@example.com"},
+        files={"resume": ("resume.docx", _make_docx_bytes("Applicant resume"), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
+    )
+    assert response.status_code == 400
+    assert "expected salary" in response.json()["detail"]

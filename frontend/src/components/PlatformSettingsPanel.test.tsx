@@ -64,6 +64,15 @@ describe("PlatformSettingsPanel", () => {
     for (const word of ENGLISH) expect(text).not.toMatch(word);
   });
 
+  // Part 34.3: the edit box sat inside the row's <p> ("<fieldset> cannot be a descendant of <p>" on every Edit)
+  it("the edit box is not inside a paragraph", async () => {
+    const { container } = renderIn("en");
+    await screen.findByText("Salary form reminders (hours)");
+    fireEvent.click((await screen.findAllByRole("button", { name: "Edit" }))[0]);
+    await screen.findByDisplayValue("[12]");
+    expect(container.querySelector("p fieldset, p input, p button")).toBeNull();
+  });
+
   it("clearing a JSON setting saves its built-in default instead of a JSON error", async () => {
     renderIn("en");
     await screen.findByText("Salary form reminders (hours)");

@@ -68,6 +68,16 @@ def wrap_email_html(db: Session, tenant, body_html: str) -> str:
     colour = _html.escape(ctx["theme"]["primary_color"] or "#0E7C66")
     brand = (f'<img src="{_html.escape(ctx["theme"]["logo_url"], quote=True)}" alt="{name}" style="max-height:48px;max-width:220px;border:0">'
              if ctx["theme"]["logo_url"] else f'<span style="font:700 18px Arial,sans-serif;color:{colour}">{name}</span>')
+    header = f'<div style="padding:16px 0;border-bottom:3px solid {colour};margin-bottom:16px">{brand}</div>'
+    # Part 34.1: a template that is already a whole document (<!doctype html><html><body>...) gets the header inside
+    # its <body> -- wrapping the document in a <div> made it invalid HTML (a doctype inside a div)
+    import re as _re
+
+    body_tag = _re.search(r"<body\b[^>]*>", body_html, _re.IGNORECASE)
+    if body_tag:
+        at = body_tag.end()
+        return (f"{body_html[:at]}"
+                f'<div style="max-width:640px;margin:0 auto;font-family:Arial,sans-serif">{header}</div>'
+                f"{body_html[at:]}")
     return ('<div style="max-width:640px;margin:0 auto;font-family:Arial,sans-serif">'
-            f'<div style="padding:16px 0;border-bottom:3px solid {colour};margin-bottom:16px">{brand}</div>'
-            f"{body_html}</div>")
+            f"{header}{body_html}</div>")

@@ -125,7 +125,7 @@ def create_job_draft(ctx: AgentContext, title: str, department: Optional[str] = 
     ctx.db.commit()
     ctx.db.refresh(job)
     log_action(ctx.db, "job_role", job.id, "job_role_created", ctx.user.email[:50], {"status": job.status, "by_agent": "job"})
-    ctx.links.append({"label": job.title, "path": f"/jobs/{job.id}"})
+    ctx.links.append({"label": job.title, "path": f"/jobs?view={job.id}"})
     return {"job_id": str(job.id), "title": job.title, "status": job.status}
 
 

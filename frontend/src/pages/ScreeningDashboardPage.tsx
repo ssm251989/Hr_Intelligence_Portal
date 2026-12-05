@@ -3,6 +3,8 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import { Link as RouterLink } from "react-router-dom";
 
+import { useAuth } from "../auth/AuthContext";
+import { ROLE_MATRIX } from "../auth/roles";
 import RefreshButton from "../components/RefreshButton";
 import ScreeningDashboardStats from "../components/ScreeningDashboardStats";
 import { useModuleActive } from "../components/modules/ByModule";
@@ -19,6 +21,9 @@ export default function ScreeningDashboardPage() {
   const [refreshing, setRefreshing] = useState(false);
   // Part 19.1: without the Jobs module, screening is "score the talent pool against a pasted JD"
   const jobsOn = useModuleActive("jobs");
+  // Part 34.3: only recruiters and admins may score against a job description - a hiring manager saw the panel and
+  // every button on it answered 403
+  const jdOn = useAuth().can(ROLE_MATRIX.jdScreening);
 
   return (
     <Box>
@@ -35,13 +40,13 @@ export default function ScreeningDashboardPage() {
         extra={jobsOn ? <RefreshButton loading={refreshing} onRefresh={() => setRefreshSignal((s) => s + 1)} label={t("screening.refresh")} /> : undefined}
       />
 
-      {!jobsOn && <JdScreeningPanel />}
+      {!jobsOn && jdOn && <JdScreeningPanel />}
       {jobsOn && (
         <>
           {/* Part 18.10: the shortlist score is edited only in Settings > Hiring > Scoring rules */}
           <ScoringRulesLink />
           <ScreeningDashboardStats refreshSignal={refreshSignal} onLoadingChange={setRefreshing} />
-          <JdScreeningPanel />
+          {jdOn && <JdScreeningPanel />}
         </>
       )}
     </Box>

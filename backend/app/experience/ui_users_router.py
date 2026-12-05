@@ -3,7 +3,7 @@
 Users (admins only):
 - GET   /api/v1/ui/users                        everyone with role, extra roles, active, 2-step, last change
 - POST  /api/v1/ui/users/invite                 {email, full_name, role} -> set-password link emailed (or returned)
-- PATCH /api/v1/ui/users/{id}                   {full_name?, role?}
+- PATCH /api/v1/ui/users/{id}                   {full_name?, role?}   (never your own role)
 - POST  /api/v1/ui/users/{id}/deactivate | /reactivate   (never yourself, never the last admin)
 - POST  /api/v1/ui/users/{id}/reset-password    set-password link emailed (or returned)
 Offices (admins only):
@@ -123,6 +123,8 @@ def update_user(user_id: uuid.UUID, body: UserPatch, db: Session = Depends(get_d
     if body.full_name is not None:
         u.full_name = body.full_name.strip() or u.full_name
     if body.role is not None and body.role != u.role:
+        if u.id == current_user.id:  # Part 34.3: like switching off your own account - it locked admins out at once
+            raise HTTPException(status_code=400, detail="You can't change your own role. Ask another admin.")
         if u.role == "admin" and _admins_left(db, tenant, u.id) == 0:
             raise HTTPException(status_code=400, detail="This is the only admin. Make someone else an admin first.")
         old_role = sync_system_roles(db, tenant).get(_FLAT_ROLE_BRIDGE.get(u.role, ""))

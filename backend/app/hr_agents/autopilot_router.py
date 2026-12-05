@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user
@@ -44,7 +44,7 @@ def _link(a: AgentActivity) -> Optional[str]:
         return "/approvals"
     if a.entity_type == "application" and a.entity_id:
         return f"/candidates/{a.entity_id}"
-    return {"job_role": f"/jobs/{a.entity_id}", "separation": "/exits", "preboarding_case": "/onboarding"}.get(a.entity_type or "")
+    return {"job_role": f"/jobs?view={a.entity_id}", "separation": "/exits", "preboarding_case": "/onboarding"}.get(a.entity_type or "")
 
 
 @router.get("/overview")
@@ -129,6 +129,8 @@ def activity(agent: Optional[str] = None, outcome: Optional[str] = None, before:
         q = q.filter(AgentActivity.outcome == outcome)
     if before:
         q = q.filter(AgentActivity.created_at < before)
+    if not has_permission(db, tenant, user, CONFIGURE):  # Part 34.3: a briefing is personal (as in activity_item below)
+        q = q.filter(or_(AgentActivity.agent != "briefing", AgentActivity.entity_id == user.id))
     rows = q.order_by(AgentActivity.created_at.desc()).limit(max(1, min(limit, 200))).all()
     return {"items": [_item(a) for a in rows]}
 

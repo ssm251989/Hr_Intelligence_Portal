@@ -106,7 +106,8 @@ export const LEGACY: Record<string, string> = {
 export const CATEGORIES: SettingsCategory[] = [
   {
     id: "company", emoji: "building", pages: [
-      { id: "profile", emoji: "building", prefixes: ["org."], visible: ADMIN, render: scoped(["org."], "settingsHome.page.company.profile") },
+      // Part 34.3: the public addresses for links in emails (org.public_base_url / public_app_url) are set here
+      { id: "profile", emoji: "building", prefixes: ["org."], keywords: "public address links in emails web address url", visible: ADMIN, render: scoped(["org."], "settingsHome.page.company.profile") },
       { id: "branding", emoji: "sparkles", keywords: "logo colours colors theme email design", visible: ADMIN,
         render: (go) => (<><BrandingGuideCard onOpen={(id) => go(LEGACY[id] ?? "advanced/all")} /><CommunicationsPanel only="brand" /></>) },
       // Part 18.22: real offices (add / edit / delete / map); departments & positions stay underneath
@@ -228,7 +229,7 @@ export const CATEGORIES: SettingsCategory[] = [
   },
   {
     id: "integrations", emoji: "link", pages: [
-      { id: "connections", emoji: "link", keywords: "connections services accounts", visible: ADMIN, render: () => <ConnectionsPanel /> },
+      { id: "connections", emoji: "link", keywords: "connections services accounts file storage s3", visible: ADMIN, render: () => <ConnectionsPanel /> },
       // Part 20.2b: dummy company mailboxes until Google Workspace / Microsoft 365 is connected
       { id: "test-email", emoji: "mail", keywords: "test email provider dummy mailboxes company email test inbox mailpit google workspace microsoft 365 move real",
         visible: ADMIN, render: () => <TestEmailProviderPage /> },

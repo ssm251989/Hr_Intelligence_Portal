@@ -15,6 +15,11 @@ from app.models.job_role import JobRole
 from app.models.local_import_settings import LocalImportSettings
 
 
+# Part 18.27: a file with fewer than 80 letters is treated as a scan (needs OCR) and a .docx can't be OCR'd -- so test
+# resumes carry a realistic line of content, as a real resume would
+RESUME_BODY = " Software engineer with several years of Python, FastAPI and PostgreSQL work on production systems."
+
+
 def _make_docx_bytes(text: str) -> bytes:
     document = Document()
     document.add_paragraph(text)
@@ -405,7 +410,7 @@ def test_scan_matches_folder_to_job_and_creates_application_against_it_not_ai_gu
     folder_name = job_folders.sanitize_job_folder_name(title)
     (ready_root / folder_name).mkdir(parents=True)
 
-    resume_text = "Resume for a backend candidate."
+    resume_text = "Resume for a backend candidate." + RESUME_BODY
     (ready_root / folder_name / "candidate.docx").write_bytes(_make_docx_bytes(resume_text))
     _install_fake_client(
         monkeypatch, {resume_text: _parsed(full_name="Folder Match Candidate", experience=4.0, location="Pune, India")}
@@ -477,8 +482,8 @@ def test_scan_handles_multiple_job_folders_with_per_folder_breakdown(db_session,
     (ready_root / folder_a).mkdir(parents=True)
     (ready_root / folder_b).mkdir(parents=True)
 
-    text_a = "Resume for job A's candidate."
-    text_b = "Resume for job B's candidate."
+    text_a = "Resume for job A's candidate." + RESUME_BODY
+    text_b = "Resume for job B's candidate." + RESUME_BODY
     (ready_root / folder_a / "a.docx").write_bytes(_make_docx_bytes(text_a))
     (ready_root / folder_b / "b.docx").write_bytes(_make_docx_bytes(text_b))
     _install_fake_client(
@@ -530,7 +535,7 @@ def test_scan_skips_creating_a_candidate_for_an_exact_duplicate_in_the_matched_f
         parsed_fields={"total_experience_years": 6.0},
     )
 
-    resume_text = "Resume text for a duplicate."
+    resume_text = "Resume text for a duplicate." + RESUME_BODY
     (ready_root / folder_name / "dup.docx").write_bytes(_make_docx_bytes(resume_text))
     _install_fake_client(
         monkeypatch,
@@ -567,7 +572,7 @@ def test_scan_leaves_a_genuine_parse_failure_in_place(db_session, configured_roo
     folder_name = job_folders.sanitize_job_folder_name(title)
     (ready_root / folder_name).mkdir(parents=True)
 
-    resume_text = "This resume will fail to parse."
+    resume_text = "This resume will fail to parse." + RESUME_BODY
     (ready_root / folder_name / "broken.docx").write_bytes(_make_docx_bytes(resume_text))
     _install_fake_client(monkeypatch, {resume_text: "error"})
 

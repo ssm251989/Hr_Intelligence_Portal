@@ -32,10 +32,21 @@ def _make_application(db_session, job, candidate, status="hr_selected", expected
     return application
 
 
+def _interviewed(db_session, job, candidate, expected_salary=None) -> Application:
+    """Part 18.28: the salary is checked only AFTER the interview -- the application is Interview selected and has an
+    interview whose decision is "selected"."""
+    from app.models.interview import Interview
+
+    application = _make_application(db_session, job, candidate, status="interview_selected", expected_salary=expected_salary)
+    db_session.add(Interview(application_id=application.id, decision="selected"))
+    db_session.commit()
+    return application
+
+
 def test_validate_salary_within_band(client, db_session):
     job = _make_job(db_session, 800000, 1200000)
     candidate = _make_candidate(db_session)
-    application = _make_application(db_session, job, candidate, status="hr_selected", expected_salary=1000000)
+    application = _interviewed(db_session, job, candidate, expected_salary=1000000)
 
     response = client.post(f"/applications/{application.id}/validate-salary")
 
@@ -55,7 +66,7 @@ def test_validate_salary_within_band(client, db_session):
 def test_validate_salary_above_band(client, db_session):
     job = _make_job(db_session, 800000, 1200000)
     candidate = _make_candidate(db_session)
-    application = _make_application(db_session, job, candidate, status="interview_selected", expected_salary=1500000)
+    application = _interviewed(db_session, job, candidate, expected_salary=1500000)
 
     response = client.post(f"/applications/{application.id}/validate-salary")
 
@@ -68,6 +79,15 @@ def test_validate_salary_above_band(client, db_session):
         .one_or_none()
     )
     assert audit_entry.details["within_band"] is False
+
+
+def test_validate_salary_before_the_interview_returns_400(client, db_session):
+    # Part 18.28: Shortlisted is no longer enough -- the interview result comes first
+    job = _make_job(db_session)
+    candidate = _make_candidate(db_session)
+    application = _make_application(db_session, job, candidate, status="hr_selected", expected_salary=1000000)
+    response = client.post(f"/applications/{application.id}/validate-salary")
+    assert response.status_code == 400 and "after the interview" in response.json()["detail"]
 
 
 def test_validate_salary_wrong_status_returns_400(client, db_session):
@@ -83,21 +103,23 @@ def test_validate_salary_wrong_status_returns_400(client, db_session):
 def test_validate_salary_missing_expected_salary_returns_400(client, db_session):
     job = _make_job(db_session)
     candidate = _make_candidate(db_session)
-    application = _make_application(db_session, job, candidate, status="hr_selected", expected_salary=None)
+    application = _interviewed(db_session, job, candidate, expected_salary=None)
 
     response = client.post(f"/applications/{application.id}/validate-salary")
 
     assert response.status_code == 400
+    assert response.json()["detail"] == "Application has no expected salary set"
 
 
 def test_validate_salary_missing_job_band_returns_400(client, db_session):
     job = _make_job(db_session, salary_band_min=None, salary_band_max=None)
     candidate = _make_candidate(db_session)
-    application = _make_application(db_session, job, candidate, status="hr_selected", expected_salary=1000000)
+    application = _interviewed(db_session, job, candidate, expected_salary=1000000)
 
     response = client.post(f"/applications/{application.id}/validate-salary")
 
     assert response.status_code == 400
+    assert response.json()["detail"] == "Job salary band is not set"
 
 
 def test_validate_salary_not_found(client):

@@ -82,7 +82,6 @@ def test_screen_application_success(client, db_session, monkeypatch):
     assert body["match_score"] == 78
     assert body["skill_match_pct"] == 80
     assert body["missing_skills"] == ["Kubernetes"]
-    assert body["composite_score"] == 85.6
     assert body["status"] == "screened"
 
     audit_entry = (
@@ -91,12 +90,15 @@ def test_screen_application_success(client, db_session, monkeypatch):
         .one_or_none()
     )
     assert audit_entry is not None
-    assert audit_entry.details["skills_score"] == 80
-    assert audit_entry.details["experience_score"] == 70
-    assert audit_entry.details["location_score"] == 100
-    assert audit_entry.details["certificates_score"] == 100
+    # Part 17.4: one Match score = the rules' weighted factors (built-in "Balanced" preset on factory settings); the old
+    # fixed 5-factor average (experience_score 70 for 2 years short, composite 85.6) is gone
+    factors = {f["key"]: f for f in audit_entry.details["factors"]}
+    assert factors["must_have"]["score"] == 100  # Python, FastAPI
+    assert factors["nice_to_have"]["score"] == 0  # Kubernetes missing
+    assert factors["experience"]["score"] == 0  # 3 years, the job's minimum is 5
     assert audit_entry.details["resume_matcher_score"] == 78
-    assert audit_entry.details["composite_score"] == 85.6
+    assert abs(audit_entry.details["composite_score"] - sum(f["points"] for f in audit_entry.details["factors"])) <= 0.3
+    assert body["composite_score"] == audit_entry.details["composite_score"]
     assert audit_entry.details["missing_required_skills"] == []
     assert audit_entry.details["missing_preferred_skills"] == ["Kubernetes"]
     assert audit_entry.details["advanced"] is True

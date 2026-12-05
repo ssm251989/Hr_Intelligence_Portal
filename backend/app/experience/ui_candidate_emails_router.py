@@ -43,7 +43,11 @@ def _mailbox_connected(db: Session) -> bool:
         from app.integrations.hr_email import get_hr_integration
         from app.integrations.imap_poll import is_imap_configured
 
-        if is_imap_configured(get_hr_integration(db)):
+        # Part 34.3: in a savepoint, so a failed lookup (a shared-RLS company can't see the one-row hr_integrations
+        # table - Part 30 decision 3) rolls back only itself and the list query after it still runs (it was a 500)
+        with db.begin_nested():
+            integration = get_hr_integration(db)
+        if is_imap_configured(integration):
             return True
     except Exception:  # noqa: BLE001
         pass

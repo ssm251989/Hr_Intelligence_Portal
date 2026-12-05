@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Part 34 click crawler: sign-in tokens, run output and the generated route map (npm run e2e:map) stay local
+e2e/.auth/
+e2e/results/
+e2e/route-map.json

@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from openpyxl import Workbook, load_workbook
 
+from tests.roster_helpers import add_pool, app_roster, email_for  # noqa: F401 -- app_roster is autouse
 from app.core.crypto import encrypt
 from app.integrations.google_calendar import GoogleCalendarError, format_ist_datetime
 from app.interview_scheduling import service as interview_scheduling_service
@@ -213,9 +214,7 @@ def test_select_interviewer_picks_the_only_available_interviewer(db_session, tmp
     path = tmp_path / "tracker.xlsx"
     ensure_tracker_file(path)
     job_title = _unique_job_title("Backend")
-    workbook = load_workbook(path)
-    workbook[INTERVIEWER_POOL_SHEET].append([job_title, "Solo Interviewer"])
-    workbook.save(path)
+    add_pool(job_title, "Solo Interviewer")  # Part 17.12: the pool lives in the app, not the Excel tracker
 
     user = _make_user(db_session, "Solo Interviewer")
     _connect_google(db_session, user)
@@ -230,19 +229,14 @@ def test_select_interviewer_picks_the_only_available_interviewer(db_session, tmp
     assert result["reason"] is None
     assert result["attempts"][-1]["outcome"] == "picked"
 
-    log_rows = list(load_workbook(path)[INTERVIEW_LOG_SHEET].iter_rows(min_row=2, values_only=True))
-    assert log_rows[-1][0] == "Jane Doe"
-    assert log_rows[-1][2] == "Solo Interviewer"
-    assert log_rows[-1][7] == "Interviewer Selected -- Awaiting Confirmation"
+    # Part 17.12: no Excel Interview Log any more (roster.append_interview_log_row is a no-op)
 
 
 def test_select_interviewer_retries_a_different_interviewer_on_conflict(db_session, tmp_path, monkeypatch):
     path = tmp_path / "tracker.xlsx"
     ensure_tracker_file(path)
     job_title = _unique_job_title("Retry")
-    workbook = load_workbook(path)
-    workbook[INTERVIEWER_POOL_SHEET].append([job_title, "Busy Person, Free Person"])
-    workbook.save(path)
+    add_pool(job_title, "Busy Person, Free Person")  # Part 17.12: the pool lives in the app, not the Excel tracker
 
     busy_user = _make_user(db_session, "Busy Person")
     _connect_google(db_session, busy_user)
@@ -275,9 +269,7 @@ def test_select_interviewer_reports_total_unavailability_when_all_busy(db_sessio
     path = tmp_path / "tracker.xlsx"
     ensure_tracker_file(path)
     job_title = _unique_job_title("AllBusy")
-    workbook = load_workbook(path)
-    workbook[INTERVIEWER_POOL_SHEET].append([job_title, "Person A, Person B"])
-    workbook.save(path)
+    add_pool(job_title, "Person A, Person B")  # Part 17.12: the pool lives in the app, not the Excel tracker
 
     for name in ("Person A", "Person B"):
         user = _make_user(db_session, name)
@@ -295,18 +287,14 @@ def test_select_interviewer_reports_total_unavailability_when_all_busy(db_sessio
     assert len(result["attempts"]) == 2
     assert all(a["outcome"] == "skipped_busy" for a in result["attempts"])
 
-    log_rows = list(load_workbook(path)[INTERVIEW_LOG_SHEET].iter_rows(min_row=2, values_only=True))
-    assert log_rows[-1][0] == "Nobody Free"
-    assert log_rows[-1][7] == "No Interviewer Available"
+    # Part 17.12: no Excel Interview Log any more (roster.append_interview_log_row is a no-op)
 
 
 def test_select_interviewer_skips_unregistered_names(db_session, tmp_path):
     path = tmp_path / "tracker.xlsx"
     ensure_tracker_file(path)
     job_title = _unique_job_title("Unregistered")
-    workbook = load_workbook(path)
-    workbook[INTERVIEWER_POOL_SHEET].append([job_title, "Nobody In The System"])
-    workbook.save(path)
+    add_pool(job_title, "Nobody In The System")  # Part 17.12: the pool lives in the app, not the Excel tracker
 
     result = interview_scheduling_service.select_interviewer(
         db_session, str(path), candidate_name="Jane Doe", job_title=job_title,
@@ -321,9 +309,7 @@ def test_select_interviewer_treats_unconnected_google_as_unknown_availability_an
     path = tmp_path / "tracker.xlsx"
     ensure_tracker_file(path)
     job_title = _unique_job_title("Unconnected")
-    workbook = load_workbook(path)
-    workbook[INTERVIEWER_POOL_SHEET].append([job_title, "No Google Person"])
-    workbook.save(path)
+    add_pool(job_title, "No Google Person")  # Part 17.12: the pool lives in the app, not the Excel tracker
 
     _make_user(db_session, "No Google Person")  # registered, but never connected Google
 
@@ -341,9 +327,7 @@ def test_select_interviewer_treats_calendar_check_failure_as_unknown_availabilit
     path = tmp_path / "tracker.xlsx"
     ensure_tracker_file(path)
     job_title = _unique_job_title("CalendarError")
-    workbook = load_workbook(path)
-    workbook[INTERVIEWER_POOL_SHEET].append([job_title, "Error Person"])
-    workbook.save(path)
+    add_pool(job_title, "Error Person")  # Part 17.12: the pool lives in the app, not the Excel tracker
 
     user = _make_user(db_session, "Error Person")
     _connect_google(db_session, user)
@@ -386,23 +370,20 @@ def test_select_interviewer_writes_date_based_preferred_time_when_picked(db_sess
     path = tmp_path / "tracker.xlsx"
     ensure_tracker_file(path)
     job_title = _unique_job_title("DateFormatPicked")
-    workbook = load_workbook(path)
-    workbook[INTERVIEWER_POOL_SHEET].append([job_title, "Solo Interviewer"])
-    workbook.save(path)
+    add_pool(job_title, "Solo Interviewer")  # Part 17.12: the pool lives in the app, not the Excel tracker
 
     user = _make_user(db_session, "Solo Interviewer")
     _connect_google(db_session, user)
     monkeypatch.setattr(interview_scheduling_service, "check_calendar_availability", lambda *a, **k: True)
     preferred_time = datetime(2026, 8, 26, 10, 0, tzinfo=timezone.utc)
 
-    interview_scheduling_service.select_interviewer(
+    result = interview_scheduling_service.select_interviewer(
         db_session, str(path), candidate_name="Jane Doe", job_title=job_title, preferred_time=preferred_time,
     )
+    assert result["assigned_interviewer"] == "Solo Interviewer"
 
-    log_rows = list(load_workbook(path)[INTERVIEW_LOG_SHEET].iter_rows(min_row=2, values_only=True))
-    assert log_rows[-1][3] == format_ist_datetime(preferred_time)
-    for weekday in ("Monday", "Mon,", "Wednesday"):
-        assert weekday not in log_rows[-1][3]
+    # Part 17.12: no Excel Interview Log any more (roster.append_interview_log_row is a no-op), so there is no written
+    # "Candidate Preferred Time" left to check -- the pick itself still has to work
 
 
 def test_select_interviewer_writes_date_based_preferred_time_when_no_pool_configured(db_session, tmp_path):
@@ -415,17 +396,14 @@ def test_select_interviewer_writes_date_based_preferred_time_when_no_pool_config
         db_session, str(path), candidate_name="Jane Doe", job_title=job_title, preferred_time=preferred_time,
     )
 
-    log_rows = list(load_workbook(path)[INTERVIEW_LOG_SHEET].iter_rows(min_row=2, values_only=True))
-    assert log_rows[-1][3] == format_ist_datetime(preferred_time)
+    # Part 17.12: no Excel Interview Log any more (roster.append_interview_log_row is a no-op)
 
 
 def test_select_interviewer_writes_date_based_preferred_time_when_all_busy(db_session, tmp_path, monkeypatch):
     path = tmp_path / "tracker.xlsx"
     ensure_tracker_file(path)
     job_title = _unique_job_title("DateFormatAllBusy")
-    workbook = load_workbook(path)
-    workbook[INTERVIEWER_POOL_SHEET].append([job_title, "Person A"])
-    workbook.save(path)
+    add_pool(job_title, "Person A")  # Part 17.12: the pool lives in the app, not the Excel tracker
 
     user = _make_user(db_session, "Person A")
     _connect_google(db_session, user)
@@ -436,9 +414,7 @@ def test_select_interviewer_writes_date_based_preferred_time_when_all_busy(db_se
         db_session, str(path), candidate_name="Nobody Free", job_title=job_title, preferred_time=preferred_time,
     )
 
-    log_rows = list(load_workbook(path)[INTERVIEW_LOG_SHEET].iter_rows(min_row=2, values_only=True))
-    assert log_rows[-1][3] == format_ist_datetime(preferred_time)
-    assert log_rows[-1][3] == "28 Aug 2026, 05:30 PM IST"
+    # Part 17.12: no Excel Interview Log any more (roster.append_interview_log_row is a no-op)
 
 
 # --- sync_interviewer_pool_job_titles ---

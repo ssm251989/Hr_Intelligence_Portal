@@ -94,7 +94,7 @@ function OfferGenerateForm({
       {docusignConnected === false && (
         <Alert severity="info" sx={{ mb: 1.5 }}>
           {t("offers.esign.not_connected")}{" "}
-          <MuiLink component={RouterLink} to="/settings">
+          <MuiLink component={RouterLink} to="/settings/integrations/esign">
             {t("offers.esign.connect")}
           </MuiLink>
         </Alert>

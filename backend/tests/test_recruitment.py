@@ -26,7 +26,18 @@ def _make_job(db_session, **kwargs) -> JobRole:
 # ---- pipeline template parity ----
 
 
+def _no_company_pipeline(db_session) -> None:
+    """Part 34.1: the dev company already has its own default pipeline (7 stages, edited in Settings > Hiring >
+    Stages), and seeding rightly returns an existing default unchanged. These tests are about a company WITHOUT one,
+    so the existing default is set aside inside the test's rolled-back transaction."""
+    from app.models.pipeline import PipelineTemplate
+
+    db_session.query(PipelineTemplate).filter(PipelineTemplate.tenant_id == TENANT.tenant_id).update({"is_default": False})
+    db_session.flush()
+
+
 def test_seed_default_template_reproduces_every_application_status(db_session):
+    _no_company_pipeline(db_session)
     template = pipeline.seed_default_template(db_session, TENANT)
     stages = pipeline.list_stages(db_session, TENANT, template.id)
     assert [s.code for s in stages] == list(APPLICATION_STATUSES)
@@ -36,6 +47,7 @@ def test_seed_default_template_reproduces_every_application_status(db_session):
 
 
 def test_seed_default_template_is_idempotent(db_session):
+    _no_company_pipeline(db_session)
     first = pipeline.seed_default_template(db_session, TENANT)
     second = pipeline.seed_default_template(db_session, TENANT)
     assert first.id == second.id
@@ -247,7 +259,8 @@ def test_job_structured_data_includes_salary_band_when_present(db_session):
 # ---- API router ----
 
 
-def test_api_seed_and_list_pipeline_templates(client):
+def test_api_seed_and_list_pipeline_templates(client, db_session):
+    _no_company_pipeline(db_session)
     seeded = client.post("/api/v1/recruitment/pipeline-templates/seed-default")
     assert seeded.status_code == 200
     listed = client.get("/api/v1/recruitment/pipeline-templates")

@@ -66,10 +66,23 @@ def _licence_not_enforced(request, monkeypatch):
         monkeypatch.setattr(licence, "_ENFORCED", False)
 
 
+@pytest.fixture(autouse=True)
+def _module_gate_open(request, monkeypatch):
+    """Part 34.1: the module gate (ModuleGateMiddleware) reads the company's switched-on modules with its OWN session,
+    i.e. what the dev company really has on (Helpdesk / Performance are off there), never what a test sets up. A
+    test of a module's API therefore sees the gate open; tests of the gate itself are marked `module_gate`."""
+    if not request.node.get_closest_marker("module_gate"):
+        from app.platform import modules
+
+        monkeypatch.setattr(modules, "module_for_path", lambda path: None)
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "licence: Part 32 - the CTD licence rules apply (signed approvals, the lock)")
     config.addinivalue_line("markers", "fake_smtp: the test replaces smtplib with a fake, so it may turn the mail capture off")
     config.addinivalue_line("markers", "signup_closed: public sign-up as in production (closed)")
+    config.addinivalue_line("markers", "module_gate: the module gate is live (tests of the gate itself)")
+    config.addinivalue_line("markers", "company_settings: the test sees the dev company's own settings (no factory reset)")
 
 
 @pytest.fixture(autouse=True)
@@ -104,17 +117,33 @@ def _clear_settings_cache():
 
 
 @pytest.fixture()
-def db_session(_default_tenant_context):
+def db_session(_default_tenant_context, request):
     # app.core.database's own SessionLocal "after_begin" event (see its comment) applies
     # `SET LOCAL app.tenant_id` from _default_tenant_context automatically the moment this
     # session's first statement opens its transaction -- nothing extra needed here.
     connection = engine.connect()
     transaction = connection.begin()
     session = TestingSessionLocal(bind=connection)
+    if not request.node.get_closest_marker("company_settings"):
+        _factory_settings(session)
     yield session
     session.close()
     transaction.rollback()
     connection.close()
+
+
+def _factory_settings(session) -> None:
+    """Part 34.1: the suite runs on the dev company (tenant #1), whose admins change its settings (auto-shortlisting on,
+    its own thresholds and scoring rules, Autopilot, interview busy-check...). Tests are written for a company on the
+    built-in defaults, so inside this test's own transaction (rolled back afterwards - nothing is really deleted) the
+    company-level setting overrides and company-wide scoring rules are set aside. Per-user settings stay. A test that
+    needs the company's real configuration is marked `company_settings`."""
+    from sqlalchemy import text
+
+    tid = {"t": str(TENANT_1_ID)}
+    session.execute(text("DELETE FROM setting_values WHERE tenant_id = :t AND scope_type = 'tenant'"), tid)
+    session.execute(text("DELETE FROM scoring_rule_sets WHERE tenant_id = :t AND job_role_id IS NULL"), tid)
+    session.flush()
 
 
 control_plane_engine = create_engine(settings.APP_CONTROL_PLANE_DATABASE_URL)

@@ -71,6 +71,21 @@ def _fake_result(**overrides) -> dict:
 # --- composite_score: pure function, equal weights ---
 
 
+
+# Part 17.4/17.5: one Match score = sum(weight x factor score) / 100 over the rules' switched-on factors (built-in
+# "Balanced" preset here - the tests run on factory settings). The old fixed 5-factor average and its
+# experience_score / skills_score / certificates_score fields are gone; each factor's score is in the breakdown.
+def _factor(entry, key) -> dict:
+    return {f["key"]: f for f in entry.details["factors"]}[key]
+
+
+def _assert_weighted_sum(result, entry) -> None:
+    assert abs(float(result.composite_score) - sum(f["points"] for f in entry.details["factors"])) <= 0.3
+
+
+def _scored_entry(db_session, application):
+    return db_session.query(AuditLog).filter(AuditLog.entity_id == application.id, AuditLog.action == "ai_screening_scored").one()
+
 def test_composite_score_is_equal_weighted_average():
     result = {
         "skill_match_pct": 100,
@@ -642,15 +657,10 @@ def test_run_screening_uses_real_experience_range_against_candidate_years(db_ses
 
     result = screening_service.run_screening(db_session, application, job, candidate, "system")
 
-    # Candidate's 4 years falls within [3, 5] -> experience_score 100 -> composite 100.
-    assert float(result.composite_score) == 100.0
-
-    audit_entry = (
-        db_session.query(AuditLog)
-        .filter(AuditLog.entity_id == application.id, AuditLog.action == "ai_screening_scored")
-        .one()
-    )
-    assert audit_entry.details["experience_score"] == 100
+    # Candidate's 4 years is the ideal (middle of [3, 5]) -> the experience factor scores 100
+    entry = _scored_entry(db_session, application)
+    assert _factor(entry, "experience")["score"] == 100 and _factor(entry, "experience")["known"] is True
+    _assert_weighted_sum(result, entry)
 
 
 def test_run_screening_penalizes_candidate_below_the_jobs_min_years(db_session, monkeypatch):
@@ -664,14 +674,11 @@ def test_run_screening_penalizes_candidate_below_the_jobs_min_years(db_session, 
 
     result = screening_service.run_screening(db_session, application, job, candidate, "system")
 
-    # 2 years short of the 5-year minimum -> 100 - 2*15 = 70 -> composite (100*4 + 70)/5.
-    audit_entry = (
-        db_session.query(AuditLog)
-        .filter(AuditLog.entity_id == application.id, AuditLog.action == "ai_screening_scored")
-        .one()
-    )
-    assert audit_entry.details["experience_score"] == 70
-    assert float(result.composite_score) == 94.0
+    # Part 17.4: below the job's minimum years -> the experience factor scores 0 (was 100 - 15 per missing year)
+    entry = _scored_entry(db_session, application)
+    assert _factor(entry, "experience")["score"] == 0
+    _assert_weighted_sum(result, entry)
+    assert float(result.composite_score) <= 100 - _factor(entry, "experience")["weight"]
 
 
 def test_run_screening_neutral_score_when_candidate_years_unparsed_but_job_has_a_range(db_session, monkeypatch):
@@ -685,13 +692,10 @@ def test_run_screening_neutral_score_when_candidate_years_unparsed_but_job_has_a
 
     result = screening_service.run_screening(db_session, application, job, candidate, "system")
 
-    audit_entry = (
-        db_session.query(AuditLog)
-        .filter(AuditLog.entity_id == application.id, AuditLog.action == "ai_screening_scored")
-        .one()
-    )
-    assert audit_entry.details["experience_score"] == 50
-    assert float(result.composite_score) == 90.0
+    # years not in the resume -> a neutral 50, marked as not known
+    entry = _scored_entry(db_session, application)
+    assert _factor(entry, "experience")["score"] == 50 and _factor(entry, "experience")["known"] is False
+    _assert_weighted_sum(result, entry)
 
 
 # --- run_screening: the deterministic skill_match_pct actually feeds the composite,
@@ -714,22 +718,15 @@ def test_run_screening_uses_real_skill_categories_against_candidate_skills(db_se
 
     result = screening_service.run_screening(db_session, application, job, candidate, "system")
 
-    audit_entry = (
-        db_session.query(AuditLog)
-        .filter(AuditLog.entity_id == application.id, AuditLog.action == "ai_screening_scored")
-        .one()
-    )
-    # Both must-have categories matched (50 + 20), both good-to-have categories missed
-    # (0 + 0) -> skill_match_pct = 70. Composite = (100_experience + 70_skills + 100*3) / 5.
-    # missing_required_skills/missing_preferred_skills are technical-only now (Remarks
-    # display split, see describe_screening_audit_entry) -- "Empathy" (soft_good_to_have)
-    # moves to missing_soft_skills instead, but still counts toward skills_score/
-    # composite_score exactly the same either way.
-    assert audit_entry.details["skills_score"] == 70
-    assert set(audit_entry.details["missing_required_skills"]) == set()
-    assert set(audit_entry.details["missing_preferred_skills"]) == {"Kubernetes"}
-    assert set(audit_entry.details["missing_soft_skills"]) == {"Empathy"}
-    assert float(result.composite_score) == 94.0
+    entry = _scored_entry(db_session, application)
+    # Part 17.4: must-haves (technical + soft) both found -> 100; nice-to-haves (Kubernetes, Empathy) both missing -> 0.
+    # missing_required_skills / missing_preferred_skills stay technical-only for Remarks; Empathy is a soft skill gap.
+    assert _factor(entry, "must_have")["score"] == 100
+    assert _factor(entry, "nice_to_have")["score"] == 0
+    assert set(entry.details["missing_required_skills"]) == set()
+    assert set(entry.details["missing_preferred_skills"]) == {"Kubernetes"}
+    assert set(entry.details["missing_soft_skills"]) == {"Empathy"}
+    _assert_weighted_sum(result, entry)
 
 
 def test_run_screening_missing_required_skills_recorded_distinctly_from_preferred(db_session, monkeypatch):
@@ -774,16 +771,11 @@ def test_run_screening_uses_real_preferred_certifications_against_candidate_cert
 
     result = screening_service.run_screening(db_session, application, job, candidate, "system")
 
-    audit_entry = (
-        db_session.query(AuditLog)
-        .filter(AuditLog.entity_id == application.id, AuditLog.action == "ai_screening_scored")
-        .one()
-    )
-    # 1 of 2 preferred certifications held -> 50. Composite = (100_experience + 100_skills
-    # + 50_certificates + 100_location + 100_match) / 5 = 90.
-    assert audit_entry.details["certificates_score"] == 50
-    assert audit_entry.details["missing_preferred_certifications"] == ["CPA"]
-    assert float(result.composite_score) == 90.0
+    # 1 of 2 preferred certifications held -> the certifications factor scores 50
+    entry = _scored_entry(db_session, application)
+    assert _factor(entry, "certifications")["score"] == 50
+    assert entry.details["missing_preferred_certifications"] == ["CPA"]
+    _assert_weighted_sum(result, entry)
 
 
 # --- is_eligible_for_screening ---
@@ -810,17 +802,12 @@ def test_run_screening_in_range_advances_to_screened(db_session, monkeypatch):
 
     result = screening_service.run_screening(db_session, application, job, candidate, "system")
 
-    # (80 + 80 -- the two AI-scored factors -- + 100 + 100 + 100, the deterministic
-    # experience_score/skill_match_pct/certificates_score for a job with no experience
-    # range, skill categories, or preferred_certifications configured) / 5.
     assert result.status == "screened"
-    assert float(result.composite_score) == 92.0
+    _assert_weighted_sum(result, _scored_entry(db_session, application))
 
 
 def test_run_screening_at_max_boundary_advances_to_screened_same_as_in_range(db_session, monkeypatch):
-    # Design decision: a score at or above the configured max threshold gets identical
-    # treatment to a score within [min, max] -- both become 'screened', no separate
-    # high-priority outcome. Default max seeded by migration e1f3a7c9b2d4 is 100.
+    # a top score gets the same treatment as any other: 'screened', no separate high-priority outcome
     monkeypatch.setattr(
         "app.screening.service.match_resume",
         lambda *a, **k: _fake_result(match_score=100, location_score=100),
@@ -831,11 +818,14 @@ def test_run_screening_at_max_boundary_advances_to_screened_same_as_in_range(db_
 
     result = screening_service.run_screening(db_session, application, job, candidate, "system")
 
-    assert float(result.composite_score) == 100.0
-    assert result.status == "screened"
+    entry = _scored_entry(db_session, application)
+    assert _factor(entry, "skills_ai")["score"] == 100
+    assert result.status == "screened" and entry.details["above_threshold"] is True
 
 
-def test_run_screening_below_min_threshold_stays_received_but_is_still_scored(db_session, monkeypatch):
+def test_run_screening_below_threshold_is_screened_and_flagged_below(db_session, monkeypatch):
+    # Part 17.4: being scored = screened (a low score is never left at Received or rejected); the entry records that
+    # the score is below the Shortlist threshold
     monkeypatch.setattr(
         "app.screening.service.match_resume",
         lambda *a, **k: _fake_result(match_score=10, location_score=10),
@@ -846,39 +836,39 @@ def test_run_screening_below_min_threshold_stays_received_but_is_still_scored(db
 
     result = screening_service.run_screening(db_session, application, job, candidate, "system")
 
-    # (10 + 10 + 100 + 100 + 100 -- no experience range, skill categories, or
-    # preferred_certifications configured) / 5 = 64.
-    assert float(result.composite_score) == 64.0
-    assert result.status == "received"
-
-    audit_entry = (
-        db_session.query(AuditLog)
-        .filter(AuditLog.entity_id == application.id, AuditLog.action == "ai_screening_scored")
-        .one()
-    )
-    assert audit_entry.details["advanced"] is False
-    assert audit_entry.details["new_status"] == "received"
+    entry = _scored_entry(db_session, application)
+    _assert_weighted_sum(result, entry)
+    assert result.status == "screened"
+    assert entry.details["above_threshold"] is False
+    assert entry.details["new_status"] == "screened"
 
 
 def test_run_screening_respects_configured_threshold_not_just_the_default(db_session, monkeypatch):
-    # A score of 55 is below the seeded default min (60) but above a lowered min (40) --
-    # proves the threshold is actually read from Part 2's Settings Registry, not hardcoded.
+    # Part 17.4: the one Shortlist threshold (recruitment.scoring.shortlist_threshold) decides "above threshold" --
+    # read from the Settings Registry, not hardcoded: the same score is below the default and above a lowered one
     tenant = TenantContext(tenant_id=TENANT_1_ID, slug="tenant1-test", isolation="dedicated_db")
-    SettingsService(db_session).set(
-        "recruitment.screening.dashboard_min_score", 40, scope_type="tenant", scope_id=None, actor="test", tenant=tenant,
-    )
-
     monkeypatch.setattr(
         "app.screening.service.match_resume",
         lambda *a, **k: _fake_result(match_score=55, location_score=55),
     )
     job = _make_job(db_session)
-    candidate = _make_candidate(db_session)
-    application = _make_application(db_session, job, candidate)
 
-    result = screening_service.run_screening(db_session, application, job, candidate, "system")
+    def screen():
+        candidate = _make_candidate(db_session)
+        application = _make_application(db_session, job, candidate)
+        screening_service.run_screening(db_session, application, job, candidate, "system")
+        return _scored_entry(db_session, application).details
 
-    assert result.status == "screened"
+    SettingsService(db_session).set(
+        "recruitment.scoring.shortlist_threshold", 90, scope_type="tenant", scope_id=None, actor="test", tenant=tenant,
+    )
+    first = screen()
+    assert first["composite_score"] < 90 and first["above_threshold"] is False
+    SettingsService(db_session).set(
+        "recruitment.scoring.shortlist_threshold", 40, scope_type="tenant", scope_id=None, actor="test", tenant=tenant,
+    )
+    second = screen()
+    assert second["composite_score"] == first["composite_score"] and second["above_threshold"] is True
 
 
 # --- attempt_auto_screen: the best-effort trigger used by the two automatic hooks ---
@@ -955,10 +945,6 @@ def test_create_application_triggers_auto_screen_when_resume_already_parsed(clie
     assert response.status_code == 201
     body = response.json()
     assert body["status"] == "screened"
-    # (80 * 2 AI-scored factors + 100 + 100 + 100, the deterministic experience_score/
-    # skill_match_pct/certificates_score for a job with no experience range, skill
-    # categories, or preferred_certifications configured) / 5.
-    assert body["composite_score"] == 92.0
 
     audit_entry = (
         db_session.query(AuditLog)
@@ -966,6 +952,7 @@ def test_create_application_triggers_auto_screen_when_resume_already_parsed(clie
         .one_or_none()
     )
     assert audit_entry is not None
+    assert body["composite_score"] == audit_entry.details["composite_score"]  # Part 17.4: the rules' weighted Match score
 
 
 def test_create_application_does_not_fail_when_screening_ai_call_errors(client, db_session, monkeypatch):
@@ -987,7 +974,7 @@ def test_parse_resume_triggers_auto_screen_for_existing_received_application(cli
     monkeypatch.setattr("app.screening.service.match_resume", lambda *a, **k: _fake_result())
     monkeypatch.setattr(
         "app.candidates.router.parse_resume",
-        lambda raw_text: {"full_name": "Jane Doe", "email": "jane@example.com", "skills": ["Python"]},
+        lambda raw_text, **_kw: {"full_name": "Jane Doe", "email": "jane@example.com", "skills": ["Python"]},
     )
     job = _make_job(db_session, jd_text="Needs Python.")
 

@@ -169,7 +169,8 @@ def test_assistant_job_agent_hands_to_screening_agent(db_session, user, allow, m
     last_supervisor_msgs = [c for c in script.calls if c[0] == "hr_assistant"][-1][1]
     report = last_supervisor_msgs[-1]["content"][0]["content"]
     assert "Report from the Job agent" in report and "Report from the Screening agent" in report
-    assert out["links"] and out["links"][0]["path"] == f"/jobs/{created['job_id']}"
+    # Part 34.3: a job opens at /jobs?view=<id> (fix 2026-10-05 in JobsPage); /jobs/<id> was "Page not found"
+    assert out["links"] and out["links"][0]["path"] == f"/jobs?view={created['job_id']}"
 
 
 def test_screening_agent_proposes_a_shortlist_and_only_hr_approval_shortlists(db_session, user, allow, monkeypatch):
