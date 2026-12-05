@@ -146,6 +146,8 @@ function SettingRow({
         }
         // Part 14 section 11: plain-language help + what the setting affects, always visible.
         primaryTypographyProps={{ component: "div" }}
+        // Part 34.3: the edit box (a fieldset) can't sit inside a <p>
+        secondaryTypographyProps={{ component: "div" }}
         secondary={
           !editing && def.affects ? (
             <Typography variant="caption" color="text.secondary" component="span">

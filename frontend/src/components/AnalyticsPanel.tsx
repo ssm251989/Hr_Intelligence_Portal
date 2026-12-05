@@ -17,6 +17,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 
 import { intelligenceApi, type DatasetRead, type ReportDefinition, type ReportResult } from "../api/client";
+import { useMeBootstrap } from "../bootstrap/MeBootstrapContext";
 import { useT } from "../i18n";
 import { Emoji, EmptyState, FriendlyError } from "../ui-kit";
 
@@ -25,7 +26,15 @@ import { Emoji, EmptyState, FriendlyError } from "../ui-kit";
 // permission-scoped (a manager only ever gets their reportees). The drag-and-drop canvas,
 // pivot/chart editor and schedule dialog are backend-complete but not built as UI here.
 
-export default function AnalyticsPanel({ onSaved }: { onSaved?: () => void } = {}) {
+// Part 34.3: this panel's data is the Analytics module's (/api/v1/intelligence/*), but it sits on /reports (the Reports
+// module): with Analytics off it shows nothing and asks for nothing (every visit was two 404 "module isn't enabled").
+export default function AnalyticsPanel(props: { onSaved?: () => void } = {}) {
+  const modules = useMeBootstrap().data?.modules;
+  if (modules && !modules.includes("analytics")) return null;
+  return <AnalyticsPanelBody {...props} />;
+}
+
+function AnalyticsPanelBody({ onSaved }: { onSaved?: () => void } = {}) {
   const t = useT();
   const [datasets, setDatasets] = useState<DatasetRead[]>([]);
   const [datasetCode, setDatasetCode] = useState("");
