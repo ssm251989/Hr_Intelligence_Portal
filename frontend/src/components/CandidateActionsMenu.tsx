@@ -56,7 +56,7 @@ export default function CandidateActionsMenu({
         : await applicationsApi.hold(row.application_id);
       onChanged(row.application_id, updated.status);
     } catch (err) {
-      onError(extractErrorMessage(err, canResume ? "Failed to resume application" : "Failed to put application on hold"));
+      onError(extractErrorMessage(err, canResume ? t("candidateActions.resume_failed") : t("candidateActions.hold_failed")));
     } finally {
       setPending(false);
     }
@@ -69,7 +69,7 @@ export default function CandidateActionsMenu({
       await applicationsApi.delete(row.application_id);
       onDeleted(row.application_id);
     } catch (err) {
-      onError(extractErrorMessage(err, "Failed to delete application"));
+      onError(extractErrorMessage(err, t("candidateActions.delete_failed")));
     } finally {
       setPending(false);
     }
@@ -81,7 +81,7 @@ export default function CandidateActionsMenu({
         <MoreVertIcon fontSize="small" />
       </IconButton>
       <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={() => setAnchorEl(null)}>
-        {canResume && <MenuItem onClick={runHoldToggle}>Resume from Hold</MenuItem>}
+        {canResume && <MenuItem onClick={runHoldToggle}>{t("candidateActions.resume")}</MenuItem>}
         {canHold && (
           <MenuItem
             onClick={() => {
@@ -89,7 +89,7 @@ export default function CandidateActionsMenu({
               setConfirmHoldOpen(true);
             }}
           >
-            Put on Hold
+            {t("candidateActions.hold")}
           </MenuItem>
         )}
         {canDelete && (
@@ -101,7 +101,7 @@ export default function CandidateActionsMenu({
             sx={{ color: "error.main" }}
           >
             <DeleteOutlineIcon fontSize="small" sx={{ mr: 1 }} />
-            Delete application
+            {t("candidateActions.delete")}
           </MenuItem>
         )}
         {canRemove && (
@@ -132,9 +132,9 @@ export default function CandidateActionsMenu({
 
       <ConfirmDialog
         open={confirmHoldOpen}
-        title="Put this application on hold?"
-        message={`This pauses ${row.candidate_name || "this candidate"}'s application for ${row.job_title} -- no pipeline actions (screening, interviews, salary, BGV, offer) can be taken until it's resumed.`}
-        confirmLabel="Put on Hold"
+        title={t("candidateActions.hold_title")}
+        message={t("candidateActions.hold_message", { name: row.candidate_name || t("candidateActions.this_candidate"), job: row.job_title })}
+        confirmLabel={t("candidateActions.hold")}
         confirming={pending}
         destructive={false}
         onConfirm={runHoldToggle}
@@ -142,9 +142,9 @@ export default function CandidateActionsMenu({
       />
       <ConfirmDialog
         open={confirmDeleteOpen}
-        title="Delete this application?"
-        message={`This will permanently delete ${row.candidate_name || "this candidate"}'s application for ${row.job_title}. This can't be undone.`}
-        confirmLabel="Delete"
+        title={t("candidateActions.delete_title")}
+        message={t("candidateActions.delete_message", { name: row.candidate_name || t("candidateActions.this_candidate"), job: row.job_title })}
+        confirmLabel={t("candidateActions.delete_confirm")}
         confirming={pending}
         destructive
         onConfirm={runDelete}

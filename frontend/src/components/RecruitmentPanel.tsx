@@ -17,7 +17,8 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 
 import { extractErrorMessage, recruitmentApi, type JobRequisitionRow, type PipelineStageRow, type PipelineTemplateRow } from "../api/client";
-import { t as tr } from "../i18n";
+import { t as tr, tOr } from "../i18n";
+import { pipelineLabel, stageLabel } from "../i18n/stageNames";
 
 // Part 8 (docs/HRMS_COMPLETE_SPEC.txt): configurable pipeline, job requisitions,
 // interviewer availability, offer components -- scoped down the same way every other
@@ -39,7 +40,7 @@ function PipelineTab() {
         const defaultTemplate = rows.find((t) => t.is_default) || rows[0];
         if (defaultTemplate) setTemplateId(defaultTemplate.id);
       })
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load pipeline templates")));
+      .catch((err) => setError(extractErrorMessage(err, tr("recruitmentPanel.load_templates_failed"))));
   };
 
   useEffect(load, []);
@@ -49,7 +50,7 @@ function PipelineTab() {
     recruitmentApi
       .pipelineStages(templateId)
       .then(setStages)
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load pipeline stages")));
+      .catch((err) => setError(extractErrorMessage(err, tr("recruitmentPanel.load_stages_failed"))));
   }, [templateId]);
 
   const handleSeedDefault = async () => {
@@ -57,7 +58,7 @@ function PipelineTab() {
       await recruitmentApi.seedDefaultPipelineTemplate();
       load();
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to seed the default pipeline template"));
+      setError(extractErrorMessage(err, tr("recruitmentPanel.seed_failed")));
     }
   };
 
@@ -72,13 +73,13 @@ function PipelineTab() {
         <Select size="small" value={templateId} onChange={(e) => setTemplateId(e.target.value)} sx={{ minWidth: 240 }}>
           {templates.map((t) => (
             <MenuItem key={t.id} value={t.id}>
-              {t.name} {t.is_default ? "(default)" : ""}
+              {pipelineLabel(t.name)} {t.is_default ? tr("recruitmentPanel.default") : ""}
             </MenuItem>
           ))}
         </Select>
         {templates.length === 0 && (
           <Button size="small" variant="contained" onClick={handleSeedDefault}>
-            Seed default pipeline
+            {tr("recruitmentPanel.seed")}
           </Button>
         )}
       </Stack>
@@ -88,8 +89,8 @@ function PipelineTab() {
             <ListItemText
               primary={
                 <Stack direction="row" spacing={1} alignItems="center">
-                  <Typography variant="body2">{s.name_i18n.en || s.code}</Typography>
-                  <Chip label={s.category} size="small" variant="outlined" />
+                  <Typography variant="body2">{stageLabel(s)}</Typography>
+                  <Chip label={tOr(`recruitmentPanel.category.${s.category}`, s.category)} size="small" variant="outlined" />
                 </Stack>
               }
               secondary={s.code}
@@ -111,7 +112,7 @@ function RequisitionsTab() {
     recruitmentApi
       .requisitions()
       .then(setRequisitions)
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load requisitions")));
+      .catch((err) => setError(extractErrorMessage(err, tr("recruitmentPanel.load_reqs_failed"))));
   };
 
   useEffect(load, []);
@@ -124,7 +125,7 @@ function RequisitionsTab() {
       setHeadcount("1");
       load();
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to create requisition"));
+      setError(extractErrorMessage(err, tr("recruitmentPanel.create_req_failed")));
     }
   };
 
@@ -133,7 +134,7 @@ function RequisitionsTab() {
       await recruitmentApi.requestRequisitionApproval(id);
       load();
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to request approval"));
+      setError(extractErrorMessage(err, tr("recruitmentPanel.request_approval_failed")));
     }
   };
 
@@ -145,20 +146,20 @@ function RequisitionsTab() {
         </Alert>
       )}
       <Stack direction="row" spacing={1} mb={2}>
-        <TextField size="small" label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <TextField size="small" label="Headcount" type="number" value={headcount} onChange={(e) => setHeadcount(e.target.value)} sx={{ width: 120 }} />
+        <TextField size="small" label={tr("recruitmentPanel.title")} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <TextField size="small" label={tr("recruitmentPanel.headcount")} type="number" value={headcount} onChange={(e) => setHeadcount(e.target.value)} sx={{ width: 120 }} />
         <Button size="small" variant="contained" onClick={handleCreate} disabled={!title}>
-          Create requisition
+          {tr("recruitmentPanel.create_req")}
         </Button>
       </Stack>
       <List dense disablePadding>
         {requisitions.map((r) => (
-          <ListItem key={r.id} divider secondaryAction={r.status === "draft" && <Button size="small" onClick={() => handleRequestApproval(r.id)}>Request approval</Button>}>
+          <ListItem key={r.id} divider secondaryAction={r.status === "draft" && <Button size="small" onClick={() => handleRequestApproval(r.id)}>{tr("recruitmentPanel.request_approval")}</Button>}>
             <ListItemText
               primary={
                 <Stack direction="row" spacing={1} alignItems="center">
                   <Typography variant="body2">{r.title}</Typography>
-                  <Chip label={r.status} size="small" />
+                  <Chip label={tOr(`recruitmentPanel.req_status.${r.status}`, r.status)} size="small" />
                   <Chip label={`x${r.headcount}`} size="small" variant="outlined" />
                 </Stack>
               }
@@ -167,7 +168,7 @@ function RequisitionsTab() {
         ))}
         {requisitions.length === 0 && (
           <Typography variant="body2" color="text.secondary">
-            No requisitions yet.
+            {tr("recruitmentPanel.no_reqs")}
           </Typography>
         )}
       </List>
@@ -187,11 +188,11 @@ function AvailabilityAndCtcTab() {
     if (!interviewerEmail) return;
     try {
       await recruitmentApi.upsertInterviewerAvailability({ interviewer_email: interviewerEmail, interviewer_name: interviewerName || undefined });
-      setSaved(`Availability saved for ${interviewerEmail}`);
+      setSaved(tr("recruitmentPanel.availability_saved", { email: interviewerEmail }));
       setInterviewerEmail("");
       setInterviewerName("");
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to save interviewer availability"));
+      setError(extractErrorMessage(err, tr("recruitmentPanel.availability_failed")));
     }
   };
 
@@ -199,11 +200,11 @@ function AvailabilityAndCtcTab() {
     if (!componentCode || !componentValue) return;
     try {
       await recruitmentApi.createOfferComponent({ code: componentCode, name: componentCode, type: "fixed", value: Number(componentValue) });
-      setSaved(`Offer component ${componentCode} added`);
+      setSaved(tr("recruitmentPanel.component_added", { code: componentCode }));
       setComponentCode("");
       setComponentValue("");
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to add offer component"));
+      setError(extractErrorMessage(err, tr("recruitmentPanel.component_failed")));
     }
   };
 
@@ -220,24 +221,24 @@ function AvailabilityAndCtcTab() {
         </Alert>
       )}
       <Typography variant="subtitle2" mb={1}>
-        Interviewer availability (recruitment.negotiation.busy_source = "internal")
+        {tr("recruitmentPanel.availability_title")}
       </Typography>
       <Stack direction="row" spacing={1} mb={3}>
-        <TextField size="small" label="Interviewer email" value={interviewerEmail} onChange={(e) => setInterviewerEmail(e.target.value)} />
-        <TextField size="small" label="Name" value={interviewerName} onChange={(e) => setInterviewerName(e.target.value)} />
+        <TextField size="small" label={tr("recruitmentPanel.interviewer_email")} value={interviewerEmail} onChange={(e) => setInterviewerEmail(e.target.value)} />
+        <TextField size="small" label={tr("recruitmentPanel.name")} value={interviewerName} onChange={(e) => setInterviewerName(e.target.value)} />
         <Button size="small" variant="contained" onClick={handleAddAvailability} disabled={!interviewerEmail}>
-          Save
+          {tr("action.save")}
         </Button>
       </Stack>
 
       <Typography variant="subtitle2" mb={1}>
-        Offer CTC components (fixed amount)
+        {tr("recruitmentPanel.ctc_title")}
       </Typography>
       <Stack direction="row" spacing={1}>
-        <TextField size="small" label="Code" value={componentCode} onChange={(e) => setComponentCode(e.target.value)} />
-        <TextField size="small" label="Amount" type="number" value={componentValue} onChange={(e) => setComponentValue(e.target.value)} />
+        <TextField size="small" label={tr("recruitmentPanel.code")} value={componentCode} onChange={(e) => setComponentCode(e.target.value)} />
+        <TextField size="small" label={tr("recruitmentPanel.amount")} type="number" value={componentValue} onChange={(e) => setComponentValue(e.target.value)} />
         <Button size="small" variant="contained" onClick={handleAddComponent} disabled={!componentCode || !componentValue}>
-          Add component
+          {tr("recruitmentPanel.add_component")}
         </Button>
       </Stack>
     </Box>

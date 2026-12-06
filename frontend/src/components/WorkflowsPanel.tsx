@@ -45,13 +45,13 @@ function SimulateDialog({ open, onClose, definition }: { open: boolean; onClose:
       const { path } = await workflowApi.simulate(definition.id, parsed);
       setResult(path);
     } catch (err) {
-      setError(err instanceof SyntaxError ? "Sample context must be valid JSON" : extractErrorMessage(err, "Simulation failed"));
+      setError(err instanceof SyntaxError ? tr("workflowsPanel.bad_json") : extractErrorMessage(err, tr("workflowsPanel.simulate_failed")));
     }
   };
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Simulate: {definition?.name}</DialogTitle>
+      <DialogTitle>{tr("workflowsPanel.simulate_title", { name: definition?.name ?? "" })}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} mt={1}>
           <Typography variant="body2" color="text.secondary">
@@ -67,7 +67,7 @@ function SimulateDialog({ open, onClose, definition }: { open: boolean; onClose:
           {result && (
             <Box>
               <Typography variant="subtitle2" mb={1}>
-                Path taken:
+                {tr("workflowsPanel.path")}
               </Typography>
               <Stack spacing={0.5}>
                 {result.map((step, i) => (
@@ -79,9 +79,9 @@ function SimulateDialog({ open, onClose, definition }: { open: boolean; onClose:
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Close</Button>
+        <Button onClick={onClose}>{tr("action.close")}</Button>
         <Button variant="contained" onClick={handleRun}>
-          Run
+          {tr("workflowsPanel.run")}
         </Button>
       </DialogActions>
     </Dialog>
@@ -98,7 +98,7 @@ export default function WorkflowsPanel() {
     workflowApi
       .definitions()
       .then(setDefinitionsList)
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load workflows")))
+      .catch((err) => setError(extractErrorMessage(err, tr("workflowsPanel.load_failed"))))
       .finally(() => setLoading(false));
   }, []);
 
@@ -120,7 +120,7 @@ export default function WorkflowsPanel() {
           <CircularProgress size={24} />
         ) : definitionsList.length === 0 ? (
           <Typography variant="body2" color="text.secondary">
-            No workflows defined yet.
+            {tr("workflowsPanel.empty")}
           </Typography>
         ) : (
           <List dense disablePadding>

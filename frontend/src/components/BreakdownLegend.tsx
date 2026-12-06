@@ -3,6 +3,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
 import type { LabeledCount } from "../api/types";
+import { t as tr, useT } from "../i18n";
 
 // Reference categorical palette (see the dataviz skill's references/palette.md),
 // used in fixed order -- never cycled or reassigned by rank.
@@ -19,18 +20,39 @@ export interface BreakdownSlice {
 /** Assigns each row a fixed categorical color (folding anything past the 6th into
  * "Other") -- shared by every donut/legend/map breakdown so the same label always
  * gets the same slot within a given sorted set. */
+// Part 35: chart buckets the server names in English (backend app/reports/stats.py + router.py) are shown in the
+// user's language; every other label (departments, cities, people) is data and stays as sent.
+const SERVER_LABEL_KEYS: Record<string, string> = {
+  "Strong fit": "breakdownLegend.strong_fit",
+  "Possible fit": "breakdownLegend.possible_fit",
+  "Weak fit": "breakdownLegend.weak_fit",
+  "Under Review": "breakdownLegend.under_review",
+  Shortlisted: "breakdownLegend.shortlisted",
+  "On Hold": "breakdownLegend.on_hold",
+  Rejected: "breakdownLegend.rejected",
+  Selected: "breakdownLegend.selected",
+  "Pending decision": "breakdownLegend.pending_decision",
+  Unassigned: "breakdownLegend.unassigned",
+  "Manually-Scheduled": "breakdownLegend.manual",
+  "Auto-Scheduled": "breakdownLegend.auto",
+};
+export function serverChartLabel(label: string): string {
+  const key = SERVER_LABEL_KEYS[label];
+  return key ? tr(key) : label;
+}
+
 export function toBreakdownSlices(rows: LabeledCount[]): BreakdownSlice[] {
   const sorted = [...rows].filter((row) => row.count > 0).sort((a, b) => b.count - a.count);
   const head = sorted.slice(0, MAX_SLICES);
   const tailTotal = sorted.slice(MAX_SLICES).reduce((sum, row) => sum + row.count, 0);
 
   const slices = head.map((row, index) => ({
-    label: row.label,
+    label: serverChartLabel(row.label),
     count: row.count,
     color: CATEGORICAL_COLORS[index],
   }));
   if (tailTotal > 0) {
-    slices.push({ label: "Other", count: tailTotal, color: OTHER_COLOR });
+    slices.push({ label: tr("breakdownLegend.other"), count: tailTotal, color: OTHER_COLOR });
   }
   return slices;
 }
@@ -41,14 +63,15 @@ export function toBreakdownSlices(rows: LabeledCount[]): BreakdownSlice[] {
 export default function BreakdownLegend({
   slices,
   total,
-  emptyLabel = "No data yet.",
+  emptyLabel,
 }: {
   slices: BreakdownSlice[];
   total: number;
   emptyLabel?: string;
 }) {
+  const t = useT();
   if (slices.length === 0) {
-    return <Typography color="text.secondary">{emptyLabel}</Typography>;
+    return <Typography color="text.secondary">{emptyLabel ?? t("breakdownLegend.no_data")}</Typography>;
   }
   return (
     <Stack spacing={0.75}>

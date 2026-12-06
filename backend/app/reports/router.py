@@ -304,6 +304,17 @@ def _describe_job_role_entry(db: Session, entry: AuditLog) -> str:
     return f"{_humanize_action(entry.action)}: {title}"
 
 
+def _activity_subject(db: Session, entry: AuditLog) -> dict:
+    """Part 35: the names in an activity line (data, shown as written) plus the published / unpublished state."""
+    if entry.entity_type == "job_role":
+        job = db.get(JobRole, entry.entity_id) if entry.entity_id else None
+        return {"title": job.title if job else None, "status": (entry.details or {}).get("new_status")}
+    application = db.get(Application, entry.entity_id) if entry.entity_id else None
+    candidate = db.get(Candidate, application.candidate_id) if application else None
+    job = db.get(JobRole, application.job_role_id) if application else None
+    return {"candidate": candidate.full_name if candidate and candidate.full_name else None, "job": job.title if job else None}
+
+
 def _describe_application_entry(db: Session, entry: AuditLog) -> str:
     application = db.get(Application, entry.entity_id) if entry.entity_id else None
     candidate_name = "A candidate"
@@ -356,6 +367,8 @@ def get_recent_activity(
                 id=entry.id,
                 created_at=entry.created_at,
                 message=message,
+                action=entry.action,  # Part 35: the screen builds the sentence in the person's language
+                subject=_activity_subject(db, entry),
                 entity_type=entry.entity_type,
                 entity_id=entry.entity_id,
             )
@@ -772,7 +785,9 @@ _DOWNSTREAM_OF_SHORTLIST = (
 )
 
 
-def _shortlisting_insights(db: Session, month_start: datetime, month_end: datetime) -> list[str]:
+def _shortlisting_insights(db: Session, month_start: datetime, month_end: datetime, keys: list | None = None) -> list[str]:
+    # Part 35: `keys` gets {key, vars} for each sentence, in the same order, so the screen can word it in the person's language
+    keys = [] if keys is None else keys
     """Every sentence here traces to one real, literal SQL aggregate computed at request
     time -- never AI-generated or hand-authored copy. An insight is only ever included when
     its underlying query actually has data to report (no placeholder "N/A" sentences)."""
@@ -799,6 +814,7 @@ def _shortlisting_insights(db: Session, month_start: datetime, month_end: dateti
                 best_pct, best_job = pct, title
     if best_job:
         insights.append(f"{best_pct}% of shortlisted candidates for {best_job} scored above 85.")
+        keys.append({"key": "insight.high_scores", "vars": {"pct": best_pct, "job": best_job}})
 
     # 2. Per-job shortlist-to-interview conversion, among applications created this month --
     # the job with the highest share of its hr_selected-or-later applicants that actually
@@ -827,6 +843,7 @@ def _shortlisting_insights(db: Session, month_start: datetime, month_end: dateti
             best_conv_pct, best_conv_job = pct, title
     if best_conv_job:
         insights.append(f"{best_conv_job} has the highest shortlist-to-interview conversion this month ({best_conv_pct}%).")
+        keys.append({"key": "insight.best_conversion", "vars": {"job": best_conv_job, "pct": best_conv_pct}})
 
     # 3. Most common Not Shortlisted reason this month, from real evaluator-recorded reasons
     # (Update Shortlist Status's Reason dropdown -- see app/shortlisting/service.py).
@@ -849,6 +866,7 @@ def _shortlisting_insights(db: Session, month_start: datetime, month_end: dateti
         top_reason, top_reason_count = reason_rows[0]
         plural = "s" if top_reason_count != 1 else ""
         insights.append(f'Most common Not Shortlisted reason this month: "{top_reason}" ({top_reason_count} candidate{plural}).')
+        keys.append({"key": "insight.top_reason", "vars": {"reason": top_reason, "count": top_reason_count}})
 
     return insights
 
@@ -932,6 +950,7 @@ def get_shortlisting_dashboard_stats(
         .all()
     )
 
+    insight_keys: list[dict] = []
     return ShortlistingDashboardStatsResponse(
         total_in_shortlisting=total_in_shortlisting,
         new_this_month=new_this_month,
@@ -946,7 +965,8 @@ def get_shortlisting_dashboard_stats(
         composite_score_distribution=[
             LabeledCount(label=bucket, count=count) for bucket, count in stats.composite_score_distribution(db)
         ],
-        insights=_shortlisting_insights(db, current_month_start, current_month_end),
+        insights=_shortlisting_insights(db, current_month_start, current_month_end, insight_keys),
+        insights_i18n=insight_keys,  # Part 35: the same sentences as key + values, in the same order
         recent_shortlisted=[
             row_to_item(app, cand, title, suitable_title, screening_action, screening_details)
             for app, cand, title, suitable_title, screening_action, screening_details in recent_rows

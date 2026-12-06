@@ -7,24 +7,27 @@ import Chip from "@mui/material/Chip";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 
+import { useT } from "../i18n";
+
 const COMING_SOON_ACTIONS = [
-  { label: "Bulk Import Jobs", icon: UploadFileOutlinedIcon },
-  { label: "Duplicate Job", icon: ContentCopyOutlinedIcon },
-  { label: "Archive Old Jobs", icon: ArchiveOutlinedIcon },
+  { labelKey: "quickActions.bulk_import", icon: UploadFileOutlinedIcon },
+  { labelKey: "quickActions.duplicate", icon: ContentCopyOutlinedIcon },
+  { labelKey: "quickActions.archive", icon: ArchiveOutlinedIcon },
 ];
 
 export default function QuickActionsPanel({ onCreateJob }: { onCreateJob: () => void }) {
+  const t = useT();
   return (
     <Stack spacing={1.5}>
       <Button variant="contained" startIcon={<AddCircleOutlineIcon />} onClick={onCreateJob} fullWidth>
-        Create New Job
+        {t("quickActions.create_job")}
       </Button>
-      {COMING_SOON_ACTIONS.map(({ label, icon: Icon }) => (
-        <Tooltip key={label} title="Coming soon" placement="right">
+      {COMING_SOON_ACTIONS.map(({ labelKey, icon: Icon }) => (
+        <Tooltip key={labelKey} title={t("quickActions.coming_soon")} placement="right">
           <span>
             <Button variant="outlined" startIcon={<Icon />} disabled fullWidth>
-              {label}
-              <Chip label="Soon" size="small" sx={{ ml: 1 }} />
+              {t(labelKey)}
+              <Chip label={t("quickActions.soon")} size="small" sx={{ ml: 1 }} />
             </Button>
           </span>
         </Tooltip>

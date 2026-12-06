@@ -23,7 +23,7 @@ import { extractErrorMessage, http } from "../api/client";
 import { useMeBootstrap } from "../bootstrap/MeBootstrapContext";
 import { openBlob, selfServiceApi, type ChangeRequest, type Editable, type MyProfile } from "../api/selfServiceApi";
 import { CompanyEmail, EmpStatusChip } from "../components/employees/EmployeeDialogs";
-import { useT } from "../i18n";
+import { tOr, useT } from "../i18n";
 import { EmptyState, FriendlyError, PageHeader, StatusChip, UserAvatar } from "../ui-kit";
 import { formatDate } from "../utils/datetime";
 
@@ -221,8 +221,8 @@ export default function MyProfilePage() {
             </Box>
             <Typography sx={{ fontWeight: 700 }}>{t("emp.bank_id")}</Typography>
             <Box sx={grid}>
-              <Field label="PAN" value={p.personal.pan} />
-              <Field label="Aadhaar" value={p.personal.aadhaar} />
+              <Field label={t("people.sensitive.pan")} value={p.personal.pan} />
+              <Field label={t("people.sensitive.aadhaar")} value={p.personal.aadhaar} />
               <Field label={t("emp.bank")} value={p.personal.bank_account} />
             </Box>
             <Typography sx={{ fontSize: 13, color: f.muted }}>{t("me.bank_hint")}</Typography>
@@ -264,7 +264,7 @@ export default function MyProfilePage() {
                 sx={{ p: 1.25, borderRadius: "10px", bgcolor: f.surface2, border: `1px solid ${f.line}`, opacity: a.returned_on ? 0.65 : 1 }}>
                 <Typography sx={{ flex: 1, fontWeight: 600 }}>{`${a.tag} - ${a.name}`}</Typography>
                 <Typography sx={{ fontSize: 12, color: f.muted }}>
-                  {a.returned_on ? t("emp.asset.returned_on", { date: fmtDate(a.returned_on), condition: a.condition ?? "" }) : t("emp.asset.given_on", { date: fmtDate(a.given_on) })}
+                  {a.returned_on ? t("emp.asset.returned_on", { date: fmtDate(a.returned_on), condition: a.condition ? tOr(`assets.cond.${a.condition}`, a.condition) : "" }) : t("emp.asset.given_on", { date: fmtDate(a.given_on) })}
                 </Typography>
               </Stack>
             ))}

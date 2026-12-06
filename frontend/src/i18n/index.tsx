@@ -50,24 +50,34 @@ function readable(key: string): string {
   return words ? words[0].toUpperCase() + words.slice(1) : key;
 }
 
-function build(locale: Locale, overrides: Record<string, string>): TFunction {
+function build(locale: Locale, overrides: Record<string, string>): TFunction & { lookup: (key: string) => string | undefined } {
   const bundle = BUNDLES[locale];
   const lookup = (key: string): string | undefined =>
     overrides[key] ?? (bundle as Record<string, string>)[key] ?? (BUNDLES.en as Record<string, string>)[key];
-  return (key, vars) => {
+  const fn: TFunction = (key, vars) => {
     const count = vars?.count;
-    let text = (count === 1 ? lookup(`${key}_one`) : undefined) ?? lookup(key) ?? readable(key);
+    // Part 35: the "_one" line only from the person's own language (or English when that language lacks the key
+    // altogether) -- an English "_one" must not win over a Hindi / Tamil line that has no separate singular.
+    const own = (k: string) => overrides[k] ?? (bundle as Record<string, string>)[k];
+    const one = count === 1 ? own(`${key}_one`) ?? (own(key) === undefined ? lookup(`${key}_one`) : undefined) : undefined;
+    let text = one ?? lookup(key) ?? readable(key);
     if (vars) {
       const n = (v: string | number) => (typeof v === "number" ? v.toLocaleString(locale === "en" ? "en-IN" : `${locale}-IN`) : v);
       text = text.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(n(vars[name])) : m));
     }
     return text;
   };
+  return Object.assign(fn, { lookup });
 }
 
 // Module-level copy for code outside React (e.g. explainError) -- kept in step with the provider.
-let current: { locale: Locale; t: TFunction } = { locale: readStored(), t: build(readStored(), {}) };
+let current: { locale: Locale; t: ReturnType<typeof build> } = { locale: readStored(), t: build(readStored(), {}) };
 export const t: TFunction = (key, vars) => current.t(key, vars);
+/** Part 35: the bundle text for `key` when there is one, else `fallback` (e.g. the English the server sent) - never a
+ *  name made from the key. */
+export function tOr(key: string | null | undefined, fallback: string, vars?: Vars): string {
+  return key && current.t.lookup(key) !== undefined ? current.t(key, vars) : fallback;
+}
 export function currentLocale(): Locale {
   return current.locale;
 }

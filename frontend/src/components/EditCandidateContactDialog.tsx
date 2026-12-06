@@ -11,6 +11,7 @@ import TextField from "@mui/material/TextField";
 
 import { candidatesApi, extractErrorMessage } from "../api/client";
 import type { CandidateRead, UUID } from "../api/types";
+import { useT } from "../i18n";
 
 // Basic contact info only (name/email/phone) -- everything else about a candidate comes
 // from an upload/import/resume parse, not manual editing (see backend
@@ -31,6 +32,7 @@ export default function EditCandidateContactDialog({
   onClose: () => void;
   onSaved: (updated: CandidateRead) => void;
 }) {
+  const t = useT();
   const [loading, setLoading] = useState(false);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -49,9 +51,9 @@ export default function EditCandidateContactDialog({
         setEmail(candidate.email || "");
         setPhone(candidate.phone || "");
       })
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load candidate")))
+      .catch((err) => setError(extractErrorMessage(err, t("editContact.load_failed"))))
       .finally(() => setLoading(false));
-  }, [open, candidateId]);
+  }, [open, candidateId, t]);
 
   const handleSave = async () => {
     if (!candidateId) return;
@@ -66,7 +68,7 @@ export default function EditCandidateContactDialog({
       onSaved(updated);
       onClose();
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to update candidate"));
+      setError(extractErrorMessage(err, t("editContact.save_failed")));
     } finally {
       setSaving(false);
     }
@@ -74,7 +76,7 @@ export default function EditCandidateContactDialog({
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>Edit Contact Info</DialogTitle>
+      <DialogTitle>{t("editContact.title")}</DialogTitle>
       <DialogContent>
         {loading ? (
           <Stack alignItems="center" py={3}>
@@ -83,18 +85,18 @@ export default function EditCandidateContactDialog({
         ) : (
           <Stack spacing={2} mt={1}>
             {error && <Alert severity="error">{error}</Alert>}
-            <TextField label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} fullWidth autoFocus />
-            <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} fullWidth />
-            <TextField label="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} fullWidth />
+            <TextField label={t("editContact.full_name")} value={fullName} onChange={(e) => setFullName(e.target.value)} fullWidth autoFocus />
+            <TextField label={t("editContact.email")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} fullWidth />
+            <TextField label={t("editContact.phone")} value={phone} onChange={(e) => setPhone(e.target.value)} fullWidth />
           </Stack>
         )}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={saving}>
-          Cancel
+          {t("action.cancel")}
         </Button>
         <Button variant="contained" onClick={handleSave} disabled={saving || loading}>
-          {saving ? "Saving..." : "Save"}
+          {saving ? t("editContact.saving") : t("action.save")}
         </Button>
       </DialogActions>
     </Dialog>

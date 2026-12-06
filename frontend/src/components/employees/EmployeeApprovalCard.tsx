@@ -16,6 +16,7 @@ import { useTheme } from "@mui/material/styles";
 import { extractErrorMessage } from "../../api/client";
 import { employeesApi, type AgentCard, type EmployeeFacets, type ItTodo } from "../../api/employeesApi";
 import { useT } from "../../i18n";
+import { roleLabel } from "../../i18n/roleNames";
 import { Emoji, StatusChip } from "../../ui-kit";
 import { formatDate } from "../../utils/datetime";
 
@@ -140,7 +141,7 @@ export function EmployeeApprovalCard({ card, facets, onChanged, highlight }: { c
       <Typography sx={{ fontWeight: 700, mt: 1.5, mb: 0.5, fontSize: 14 }}>{t("emp.card.roles")}</Typography>
       <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
         {ROLE_CHOICES.map((r) => (
-          <Chip key={r} label={r} color={roles.includes(r) ? "primary" : "default"} variant={roles.includes(r) ? "filled" : "outlined"} disabled={r === "Employee"}
+          <Chip key={r} label={roleLabel(r)} color={roles.includes(r) ? "primary" : "default"} variant={roles.includes(r) ? "filled" : "outlined"} disabled={r === "Employee"}
             onClick={() => setRoles((x) => (x.includes(r) ? x.filter((y) => y !== r) : [...x, r]))} />
         ))}
       </Stack>

@@ -15,6 +15,7 @@ import { BrandMark, LanguagePicker } from "../../components/careers/PublicAuthLa
 import { useT } from "../../i18n";
 import { Emoji, FriendlyError, Illustration } from "../../ui-kit";
 
+import { dateLocale } from "../../utils/datetime";
 // Part 17.13: the candidate's own "Where is my application?" page, opened from the link in
 // their emails (/status/:token). Public -- no login, no auth header. Plain progress only:
 // the server never sends scores, notes or reasons, and this page never guesses them.
@@ -96,7 +97,7 @@ export default function CandidateStatusPage() {
         </Typography>
         {view.applied_on && (
           <Typography variant="body2" sx={{ color: f.muted, mt: 0.5 }}>
-            {t("autom.status.applied_on", { date: new Date(view.applied_on).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) })}
+            {t("autom.status.applied_on", { date: new Date(view.applied_on).toLocaleDateString(dateLocale(), { day: "numeric", month: "long", year: "numeric" }) })}
           </Typography>
         )}
       </Card>

@@ -150,7 +150,10 @@ def prepare_outcome(db: Session, tenant, application, run: Run):
            summary=(f"All {len(scorecards)} interviewer(s) sent their scorecards for {n['candidate']} ({n['job']}); prepared the interview result for "
                     f"{getattr(manager, 'email', None) or 'HR'}{' (job owner - no hiring manager set)' if fallback else ''}. "
                     f"Majority: {(default or 'none (tie)').replace('_', ' ')}."),
-           details={"card_id": str(c.id), "majority": default, "interviews": len(scorecards)})
+           details={"card_id": str(c.id), "majority": default, "interviews": len(scorecards)},
+           summary_key="autopilot.sum.interview_outcome_owner" if fallback else "autopilot.sum.interview_outcome",
+           summary_vars={"count": len(scorecards), "candidate": n["candidate"], "job": n["job"], "to": getattr(manager, "email", None) or "HR",
+                         "majority": (default or "none (tie)").replace("_", " "), "majority_code": default or "tie"})
     return c
 
 
@@ -209,7 +212,9 @@ def missing_scorecards(db: Session, tenant, run: Run, now: Optional[datetime] = 
                    f"/candidates/{app.id}", entity_type="application", entity_id=app.id)
             record(db, tenant, run, agent="watchdog", action="scorecard_missing_told", outcome="escalated", entity_type="interview", entity_id=iv.id,
                    summary=f"Scorecard for {n['candidate']} still missing after the reminder - told {', '.join(to) or 'nobody (no hiring manager / owner)'}.",
-                   details={"to": to, "disagree": disagree, "application_id": str(app.id)})
+                   details={"to": to, "disagree": disagree, "application_id": str(app.id)},
+                   summary_key="autopilot.sum.scorecard_missing_told" if to else "autopilot.sum.scorecard_missing_nobody",
+                   summary_vars={"candidate": n["candidate"], "to": ", ".join(to)})
             done += 1
     return done
 
@@ -238,5 +243,6 @@ def _nudge(db: Session, tenant, run: Run, iv, app, n: dict) -> int:
     notify(db, tenant, [email], f"Your scorecard for {n['candidate']} ({n['job']}) is still missing", "/interviews",
            entity_type="application", entity_id=app.id)
     record(db, tenant, run, agent="watchdog", action="nudge_scorecard", outcome="done", entity_type="interview", entity_id=iv.id,
-           summary=f"Reminded {email} to send the scorecard for {n['candidate']} ({n['job']}).", details={"application_id": str(app.id)})
+           summary=f"Reminded {email} to send the scorecard for {n['candidate']} ({n['job']}).", details={"application_id": str(app.id)},
+           summary_key="autopilot.sum.nudge_scorecard", summary_vars={"email": email, "candidate": n["candidate"], "job": n["job"]})
     return 1

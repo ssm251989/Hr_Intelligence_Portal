@@ -31,6 +31,7 @@ import SavedReportsCard from "../components/reports/SavedReportsCard";
 import StatusBreakdown from "../components/reports/StatusBreakdown";
 import { downloadCsv, fileSlug } from "../components/reports/reportExport";
 import { useT } from "../i18n";
+import { auditActionLabel } from "../i18n/serverText";
 import { EmptyState, Emoji, FriendlyError, InfoTip, PageHeader, StatTile, Timeline, humanise } from "../ui-kit";
 import { formatDateTime } from "../utils/datetime";
 
@@ -39,9 +40,10 @@ const AUDIT_PAGE_SIZE = 20;
 const words = (s?: string | null) => (s ? humanise(s) : "—");
 
 function Loading() {
+  const t = useT();
   return (
     <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-      <CircularProgress aria-label="Loading" />
+      <CircularProgress aria-label={t("home.loading")} />
     </Box>
   );
 }
@@ -270,7 +272,7 @@ function AuditTrailView() {
                     <TableCell sx={{ whiteSpace: "nowrap" }}>{formatDateTime(item.created_at)}</TableCell>
                     <TableCell>{words(item.entity_type)}</TableCell>
                     <TableCell sx={{ fontFamily: "monospace", fontSize: 12, color: f.muted }}>{item.entity_id}</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>{words(item.action)}</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>{auditActionLabel(item.action)}</TableCell>
                     <TableCell>{item.actor}</TableCell>
                   </TableRow>
                 ))}

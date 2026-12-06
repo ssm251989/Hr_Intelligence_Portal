@@ -17,7 +17,7 @@ import { useTheme } from "@mui/material/styles";
 import { extractErrorMessage } from "../../api/client";
 import { employeesApi } from "../../api/employeesApi";
 import { exitChecklistApi, type Checklist, type ChecklistItem, type ItemAction, type ItemStatus } from "../../api/exitChecklistApi";
-import { useT } from "../../i18n";
+import { tOr, useT } from "../../i18n";
 import { Emoji, StatusChip, type Tone } from "../../ui-kit";
 import { useDateFmt } from "../servicedesk/shared";
 
@@ -253,7 +253,7 @@ function ItemRow({ item, open, onToggle, onChanged }: { item: ChecklistItem; ope
               <Typography sx={{ fontSize: 12, fontWeight: 700, color: f.muted, mb: 0.25 }}>{t("xc.history")}</Typography>
               {[...item.history].reverse().map((h, i) => (
                 <Typography key={`${h.at}-${i}`} sx={{ fontSize: 12, color: f.muted }}>
-                  {fmt.dateTime(h.at)} · {h.actor} · {t(`xc.h.${h.action}`) === `xc.h.${h.action}` ? h.action.replace(/_/g, " ") : t(`xc.h.${h.action}`)}{h.note ? ` - ${h.note}` : ""}
+                  {fmt.dateTime(h.at)} · {h.actor} · {tOr(`xc.h.${h.action}`, h.action.replace(/_/g, " "))}{h.note ? ` - ${h.note}` : ""}
                 </Typography>
               ))}
             </Box>

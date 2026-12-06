@@ -14,7 +14,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import { useTheme } from "@mui/material/styles";
 
 import { onboardingExtraApi, type JoinerDetail, type PlanTemplateRow } from "../../api/onboardingExtra";
-import { useI18n } from "../../i18n";
+import { tOr, useI18n } from "../../i18n";
 import { Emoji, EmptyState, FriendlyError, ProgressRing, StatusChip, Timeline, UserAvatar } from "../../ui-kit";
 import { RejectDialog, WelcomeEditor } from "./OnboardingDialogs";
 import JoiningDetailsPanel from "./JoiningDetailsPanel";
@@ -245,7 +245,7 @@ export default function JoinerDrawer({
                       emoji: EVENT_EMOJI[h.event] ?? "memo",
                       title: h.event === "joining_date_changed" && h.old && h.new
                         ? t("onboarding.history.date_changed", { old: d.day(h.old), new: d.day(h.new) })
-                        : t(`onboarding.history.${h.event}`) === `onboarding.history.${h.event}` ? h.event.replace(/_/g, " ") : t(`onboarding.history.${h.event}`),
+                        : tOr(`onboarding.history.${h.event}`, h.event.replace(/_/g, " ")),
                       meta: [h.at ? d.when(h.at) : null, h.actor && h.actor !== "system" ? h.actor : null, h.reason ? `“${h.reason}”` : null].filter(Boolean).join(" · "),
                     }))}
                   />

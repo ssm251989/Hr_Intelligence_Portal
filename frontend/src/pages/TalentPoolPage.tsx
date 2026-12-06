@@ -23,6 +23,7 @@ import { useModuleActive } from "../components/modules/ByModule";
 import { useT } from "../i18n";
 import { EmptyState, PageHeader } from "../ui-kit";
 
+import { dateLocale } from "../utils/datetime";
 // Part 19.1: Candidates without the Jobs module -- one talent pool. Resumes are uploaded (one or
 // many) and read by AI straight away; no job is needed and no job fields are shown.
 const ACCEPT = ".pdf,.doc,.docx,.png,.jpg,.jpeg";
@@ -126,7 +127,7 @@ export default function TalentPoolPage() {
                       </Stack>
                     </TableCell>
                     <TableCell>{c.location || "—"}</TableCell>
-                    <TableCell>{new Date(c.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</TableCell>
+                    <TableCell>{new Date(c.created_at).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" })}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

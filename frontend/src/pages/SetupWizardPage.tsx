@@ -30,6 +30,7 @@ import { useBootstrap } from "../bootstrap/BootstrapContext";
 import { useMeBootstrap } from "../bootstrap/MeBootstrapContext";
 import LogoUploader from "../components/branding/LogoUploader";
 import { useT } from "../i18n";
+import { serverText } from "../i18n/serverText";
 import ModulePicker from "../components/modules/ModulePicker";
 import { Emoji, FriendlyError, PageHeader, StatusChip } from "../ui-kit";
 
@@ -190,7 +191,7 @@ export default function SetupWizardPage() {
 
             {step.step === "mailbox" && (
               <Stack spacing={1.5}>
-                <Alert severity={values.mailbox.connected ? "success" : "info"}>{values.mailbox.detail}</Alert>
+                <Alert severity={values.mailbox.connected ? "success" : "info"}>{serverText(values.mailbox.detail_key, null, values.mailbox.detail)}</Alert>
                 <Stack direction="row" spacing={1}>
                   <Button variant="contained" component={RouterLink} to="/settings/communication/mailboxes">{values.mailbox.connected ? t("setup.mailbox.open") : t("setup.mailbox.connect")}</Button>
                   <Button onClick={() => run(async () => undefined, t("setup.checked"), false)}>{t("setup.check_again")}</Button>

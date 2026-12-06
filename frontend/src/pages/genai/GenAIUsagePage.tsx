@@ -26,7 +26,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 
 import { http } from "../../api/client";
-import { useT } from "../../i18n";
+import { tOr, useT } from "../../i18n";
 import { PageHeader, StatTile } from "../../ui-kit";
 
 interface Row { key: string; label: string; requests: number; errors: number; tokens_in: number; tokens_out: number; tokens: number; cost: number }
@@ -221,7 +221,9 @@ export default function GenAIUsagePage() {
                       return (
                         <TableRow key={r.key}>
                           <TableCell sx={{ minWidth: 180 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 700 }}>{r.label}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                              {view === "by_feature" ? tOr(`aiFeature.${r.key}`, r.label) : view === "by_module" ? tOr(`genaiSettings.module.${r.key}`, r.label) : r.label}
+                            </Typography>
                             <LinearProgress variant="determinate" value={share} sx={{ height: 6, mt: 0.5 }} />
                           </TableCell>
                           <TableCell align="right">{r.requests}</TableCell>

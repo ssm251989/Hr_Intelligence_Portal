@@ -5,6 +5,7 @@ import Typography from "@mui/material/Typography";
 
 import type { LabeledCount } from "../api/types";
 import BreakdownLegend, { toBreakdownSlices, type BreakdownSlice } from "./BreakdownLegend";
+import { useT } from "../i18n";
 
 function DonutTooltip({
   active,
@@ -52,6 +53,7 @@ export default function LabeledDonutChart({
   const innerRadius = Math.round(size * 0.275);
   const outerRadius = Math.round(size * 0.45);
   const compact = size < 160;
+  const t = useT();
 
   return (
     <Box>
@@ -61,7 +63,7 @@ export default function LabeledDonutChart({
         </Typography>
       )}
       {total === 0 ? (
-        <Typography color="text.secondary">No data yet.</Typography>
+        <Typography color="text.secondary">{t("donutChart.no_data")}</Typography>
       ) : (
         <Stack direction="row" spacing={spacing} alignItems="center" flexWrap="wrap" useFlexGap>
           <Box sx={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
@@ -100,7 +102,7 @@ export default function LabeledDonutChart({
                 {total}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                Total
+                {t("donutChart.total")}
               </Typography>
             </Box>
           </Box>

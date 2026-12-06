@@ -16,7 +16,8 @@ import { bgvVendorApi, type VendorView } from "../../api/bgvVendorApi";
 import { LanguagePicker } from "../../components/careers/PublicAuthLayout";
 import { useT } from "../../i18n";
 
-const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
+import { dateLocale } from "../../utils/datetime";
+const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" }) : "");
 
 // Part 21.4: the BGV vendor's secure link (/bgv-vendor/:token). Public -- no login. The vendor sees
 // the candidate, the checks asked for, the due date and the documents; uploads one report (+ note).

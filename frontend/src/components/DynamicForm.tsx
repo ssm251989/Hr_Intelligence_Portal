@@ -15,6 +15,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 
 import { metadataApi } from "../api/client";
+import { t as tr } from "../i18n";
 
 // Part 6 section 2: `<DynamicForm entity= context= />` renders whatever
 // GET /api/v1/metadata/form-layouts/{entity}/{context} returns (a layout's own
@@ -130,7 +131,7 @@ function FieldInput({ field, value, onChange, locale }: { field: CustomFieldMeta
             {label}
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            File upload isn't wired to a real storage backend yet -- enter a file reference/URL for now.
+            {tr("dynamicForm.file_hint")}
           </Typography>
           <TextField size="small" fullWidth value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} />
         </Box>
@@ -142,7 +143,7 @@ function FieldInput({ field, value, onChange, locale }: { field: CustomFieldMeta
             {label}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {value != null ? String(value) : "(computed)"}
+            {value != null ? String(value) : tr("dynamicForm.computed")}
           </Typography>
         </Box>
       );
@@ -152,7 +153,7 @@ function FieldInput({ field, value, onChange, locale }: { field: CustomFieldMeta
       return (
         <TextField
           size="small" label={`${label} (ID)`} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)}
-          helperText="No searchable picker wired yet -- enter the exact ID for now."
+          helperText={tr("dynamicForm.lookup_hint")}
         />
       );
     default:
@@ -170,7 +171,7 @@ export default function DynamicForm({ entity, context, locale = "en", values, on
     metadataApi
       .effectiveLayout(entity, context)
       .then((response) => setLayout(response as LayoutResponse))
-      .catch(() => setError("Failed to load form layout"))
+      .catch(() => setError(tr("dynamicForm.load_failed")))
       .finally(() => setLoading(false));
   }, [entity, context]);
 
@@ -192,7 +193,7 @@ export default function DynamicForm({ entity, context, locale = "en", values, on
       {[...bySection.entries()].map(([sectionName, fields]) => (
         <Box key={sectionName}>
           <Typography variant="subtitle2" mb={1}>
-            {sectionName}
+            {sectionName === "General" ? tr("dynamicForm.general") : sectionName}
           </Typography>
           <Stack spacing={2}>
             {fields.map((field) => {
@@ -208,7 +209,7 @@ export default function DynamicForm({ entity, context, locale = "en", values, on
                     onChange={(v) => onChange({ ...values, [field.code]: v })}
                     locale={locale}
                   />
-                  {required && <FormHelperText>Required</FormHelperText>}
+                  {required && <FormHelperText>{tr("dynamicForm.required")}</FormHelperText>}
                   {fieldError && <FormHelperText error>{fieldError}</FormHelperText>}
                 </Box>
               );
@@ -218,7 +219,7 @@ export default function DynamicForm({ entity, context, locale = "en", values, on
       ))}
       {layout.custom_fields.length === 0 && (
         <Typography variant="body2" color="text.secondary">
-          No custom fields defined for {entity}/{context}.
+          {tr("dynamicForm.no_fields", { entity, context })}
         </Typography>
       )}
     </Stack>

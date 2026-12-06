@@ -80,6 +80,9 @@ class RecentActivityItem(BaseModel):
     message: str
     entity_type: Optional[str] = None
     entity_id: Optional[uuid.UUID] = None
+    # Part 35: the audit action and the names in the line, so the screen can word it in the person's language
+    action: Optional[str] = None
+    subject: Optional[dict] = None
 
 
 class RecentActivityResponse(BaseModel):

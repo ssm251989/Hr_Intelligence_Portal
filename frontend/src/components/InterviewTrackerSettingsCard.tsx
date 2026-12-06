@@ -10,6 +10,7 @@ import Typography from "@mui/material/Typography";
 
 import { extractErrorMessage, interviewSchedulingApi } from "../api/client";
 import type { InterviewSchedulingSettingsSaveResult } from "../api/types";
+import { useT } from "../i18n";
 
 // Interview Scheduling automation's one-time setup: the absolute path to the Excel tracker
 // (Interviewer Pool + Interview Log sheets -- see backend app/interview_scheduling/
@@ -17,6 +18,7 @@ import type { InterviewSchedulingSettingsSaveResult } from "../api/types";
 // Part G's Local Import settings, just surfaced here on the Settings page instead of an
 // import wizard step, since there's no comparable "wizard" for this feature.
 export default function InterviewTrackerSettingsCard() {
+  const t = useT();
   const [trackerPath, setTrackerPath] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -35,7 +37,7 @@ export default function InterviewTrackerSettingsCard() {
 
   const handleSave = async () => {
     if (!trackerPath.trim()) {
-      setError("Tracker path is required");
+      setError(t("trackerCard.path_required"));
       return;
     }
     setSaving(true);
@@ -45,7 +47,7 @@ export default function InterviewTrackerSettingsCard() {
       const result = await interviewSchedulingApi.updateSettings({ tracker_path: trackerPath.trim() });
       setSaveResult(result);
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to save the interview tracker path"));
+      setError(extractErrorMessage(err, t("trackerCard.save_failed")));
     } finally {
       setSaving(false);
     }
@@ -57,13 +59,10 @@ export default function InterviewTrackerSettingsCard() {
     <Card variant="outlined" sx={{ maxWidth: 480 }}>
       <CardContent>
         <Typography variant="h6" gutterBottom>
-          Interview Scheduling Tracker
+          {t("trackerCard.title")}
         </Typography>
         <Typography variant="body2" color="text.secondary" mb={2}>
-          The Excel workbook the Interview Scheduling automation reads its Interviewer Pool from and writes its
-          Interview Log to. A one-time absolute path on the server machine running this app -- if the file doesn't
-          exist yet, it's created with the two expected sheets; if it already exists, it's validated and only ever
-          patched with whatever sheets/columns are missing, never overwritten.
+          {t("trackerCard.intro")}
         </Typography>
 
         {error && (
@@ -75,22 +74,18 @@ export default function InterviewTrackerSettingsCard() {
         {saveResult && (
           <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSaveResult(null)}>
             {saveResult.validation.created ? (
-              "Tracker created with both sheets."
+              t("trackerCard.created")
             ) : saveResult.validation.sheets_added.length > 0 || columnsAddedEntries.length > 0 ? (
               <>
-                Existing tracker validated.{" "}
+                {t("trackerCard.validated")}{" "}
                 {saveResult.validation.sheets_added.length > 0 &&
-                  `Added missing sheet(s): ${saveResult.validation.sheets_added.join(", ")}. `}
-                {columnsAddedEntries.map(([sheet, columns]) => `${sheet}: added ${columns.join(", ")}. `)}
+                  `${t("trackerCard.sheets_added", { sheets: saveResult.validation.sheets_added.join(", ") })} `}
+                {columnsAddedEntries.map(([sheet, columns]) => `${t("trackerCard.columns_added", { sheet, columns: columns.join(", ") })} `)}
               </>
             ) : (
-              "Existing tracker already has everything expected -- nothing changed."
+              t("trackerCard.unchanged")
             )}{" "}
-            {saveResult.interviewer_pool_rows_added} Interviewer Pool row
-            {saveResult.interviewer_pool_rows_added === 1 ? "" : "s"} added for currently published/ready-for-
-            publishing jobs (of {saveResult.interviewer_pool_jobs_considered} considered) -- this also runs
-            automatically whenever interview slots are proposed for a candidate, so a job published later still
-            gets a row.
+            {t("trackerCard.rows_added", { count: saveResult.interviewer_pool_rows_added, considered: saveResult.interviewer_pool_jobs_considered })}
           </Alert>
         )}
 
@@ -99,15 +94,15 @@ export default function InterviewTrackerSettingsCard() {
         ) : (
           <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap" useFlexGap>
             <TextField
-              label="Tracker file path"
-              placeholder="e.g. /srv/hr-automation/interview-tracker.xlsx"
+              label={t("trackerCard.path")}
+              placeholder={t("trackerCard.path_example")}
               size="small"
               value={trackerPath}
               onChange={(e) => setTrackerPath(e.target.value)}
               sx={{ minWidth: 320, flexGrow: 1 }}
             />
             <Button variant="contained" onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save"}
+              {saving ? t("trackerCard.saving") : t("action.save")}
             </Button>
           </Stack>
         )}

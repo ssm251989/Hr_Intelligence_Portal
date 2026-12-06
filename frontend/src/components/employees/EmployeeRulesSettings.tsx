@@ -20,7 +20,8 @@ import Typography from "@mui/material/Typography";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 
 import { extractErrorMessage, platformSettingsApi } from "../../api/client";
-import { useT } from "../../i18n";
+import { tOr, useT } from "../../i18n";
+import { roleLabel } from "../../i18n/roleNames";
 
 type Rule = { field: "designation" | "department"; contains: string; role?: string };
 interface State {
@@ -54,7 +55,7 @@ function RuleRows({ rules, withRole, onChange }: { rules: Rule[]; withRole?: boo
           <TextField size="small" label={t("er.contains")} value={r.contains} onChange={(e) => set(i, { contains: e.target.value })} sx={{ flex: 1 }} />
           {withRole && (
             <TextField select size="small" label={t("er.give_role")} value={r.role ?? "Interviewer"} onChange={(e) => set(i, { role: e.target.value })} sx={{ minWidth: 170 }}>
-              {ROLES.filter((x) => x !== "Employee").map((x) => <MenuItem key={x} value={x}>{x}</MenuItem>)}
+              {ROLES.filter((x) => x !== "Employee").map((x) => <MenuItem key={x} value={x}>{roleLabel(x)}</MenuItem>)}
             </TextField>
           )}
           <IconButton aria-label={t("er.remove")} onClick={() => onChange(rules.filter((_, j) => j !== i))}><DeleteOutlineIcon /></IconButton>
@@ -142,7 +143,7 @@ export default function EmployeeRulesSettings() {
       <Section title={t("er.roles.title")} hint={t("er.roles.hint")}>
         <Stack direction="row" flexWrap="wrap" useFlexGap>
           {ROLES.map((r) => (
-            <FormControlLabel key={r} label={r} control={<Checkbox checked={r === "Employee" || s.defaultRoles.includes(r)} disabled={r === "Employee"}
+            <FormControlLabel key={r} label={roleLabel(r)} control={<Checkbox checked={r === "Employee" || s.defaultRoles.includes(r)} disabled={r === "Employee"}
               onChange={(e) => setS({ ...s, defaultRoles: e.target.checked ? [...s.defaultRoles, r] : s.defaultRoles.filter((x) => x !== r) })} />} />
           ))}
         </Stack>
@@ -159,7 +160,7 @@ export default function EmployeeRulesSettings() {
       <Section title={t("er.notice.title")} hint={t("er.notice.hint")}>
         <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(3, 1fr)" } }}>
           {Object.entries(s.notice).map(([k, n]) => (
-            <TextField key={k} type="number" label={t(`er.notice.${k}`) === `er.notice.${k}` ? k : t(`er.notice.${k}`)} value={n} inputProps={{ min: 0, max: 365 }}
+            <TextField key={k} type="number" label={tOr(`er.notice.${k}`, k)} value={n} inputProps={{ min: 0, max: 365 }}
               onChange={(e) => setS({ ...s, notice: { ...s.notice, [k]: Number(e.target.value) } })} />
           ))}
         </Box>

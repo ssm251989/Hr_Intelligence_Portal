@@ -1,5 +1,7 @@
 // Types inferred from backend/app/schemas/*.py pydantic schemas.
 
+import { tOr } from "../i18n";
+
 export type UUID = string;
 
 // ---- auth ----
@@ -172,7 +174,8 @@ export function candidateSourceLabel(source: string): string {
     monster: "Monster",
     shine: "Shine",
   };
-  return labels[source] ?? source;
+  // Part 35: the four sources that are words (not product names) speak the user's language
+  return tOr(`candidateSource.${source}`, labels[source] ?? source);
 }
 
 // Purely a fallback-avatar hint (see backend app/candidates/gender_inference.py) -- never
@@ -782,6 +785,9 @@ export interface RecentActivityItem {
   message: string;
   entity_type?: string | null;
   entity_id?: UUID | null;
+  /** Part 35: the audit action and the names in the line, for the person's language */
+  action?: string | null;
+  subject?: Record<string, unknown> | null;
 }
 
 export interface RecentActivityResponse {
@@ -927,6 +933,8 @@ export interface ShortlistingDashboardStatsResponse {
   funnel: ShortlistFunnelStage[];
   composite_score_distribution: LabeledCount[];
   insights: string[];
+  /** Part 35: the same sentences as key + values */
+  insights_i18n?: { key: string; vars?: Record<string, unknown> }[];
   recent_shortlisted: CandidateApplicationRow[];
 }
 

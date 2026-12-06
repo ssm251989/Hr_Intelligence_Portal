@@ -59,7 +59,7 @@ function PlatformRow({ label, url, canWrite, onSave }: PlatformRowProps) {
           </Typography>
         )}
         {canWrite && (
-          <IconButton size="small" onClick={() => setEditing(true)} aria-label={`Edit ${label} posting URL`} title={t("jobs.links.edit", { platform: label })}>
+          <IconButton size="small" onClick={() => setEditing(true)} aria-label={t("jobs.links.edit", { platform: label })} title={t("jobs.links.edit", { platform: label })}>
             <EditOutlinedIcon fontSize="inherit" />
           </IconButton>
         )}

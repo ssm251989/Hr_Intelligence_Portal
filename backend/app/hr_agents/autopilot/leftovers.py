@@ -182,6 +182,7 @@ def close_leftovers(db: Session, tenant, run: Run) -> int:
         db.commit()
         title = card.title.split(" (Autopilot:")[0]
         record(db, tenant, run, agent=AGENT_OF.get(card.kind, "watchdog"), action="close_card", outcome="done", entity_type=card.entity_type,
-               entity_id=card.entity_id, summary=f"Closed the card \"{title}\" - {why}.", details={"card_id": str(card.id), "kind": card.kind})
+               entity_id=card.entity_id, summary=f"Closed the card \"{title}\" - {why}.", details={"card_id": str(card.id), "kind": card.kind},
+               summary_key="autopilot.sum.close_card", summary_vars={"title": title, "why": why})
         closed += 1
     return closed

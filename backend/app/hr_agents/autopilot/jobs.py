@@ -145,7 +145,8 @@ def prepare_quiet_jobs(db: Session, tenant, run: Run, now: Optional[datetime] = 
             log.exception("job agent: prepare_publish failed for %s", job_id)
             db.rollback()
             record(db, tenant, run, agent="job", action="prepare_publish", outcome="failed", entity_type="job_role", entity_id=job.id,
-                   summary=f"prepare_publish failed: {type(exc).__name__}: {exc}"[:500])
+                   summary=f"prepare_publish failed: {type(exc).__name__}: {exc}"[:500],
+                   summary_key="autopilot.sum.handler_failed", summary_vars={"handler": "prepare_publish", "error": f"{type(exc).__name__}: {exc}"[:400]})
     state_set(db, tenant, WAITING, keep)
     return made
 
@@ -174,10 +175,17 @@ def prepare_publish(db: Session, tenant, job, run: Run):
         c.decision_log_id = UUID(log_id)
         db.commit()
     bits = ["drafted the JD" if drafted else ("the job has its JD" if (job.jd_text or "").strip() else "no JD yet")]
-    if any(m["blocking"] for m in missing):
-        bits.append("fill before publishing: " + ", ".join(m["label"].lower() for m in missing if m["blocking"]))
-    if any(not m["blocking"] for m in missing):
-        bits.append("not set: " + ", ".join(m["label"].lower() for m in missing if not m["blocking"]))
+    jd_code = "drafted" if drafted else ("has_jd" if (job.jd_text or "").strip() else "no_jd")
+    blocking, notset = [m for m in missing if m["blocking"]], [m for m in missing if not m["blocking"]]
+    if blocking:
+        bits.append("fill before publishing: " + ", ".join(m["label"].lower() for m in blocking))
+    if notset:
+        bits.append("not set: " + ", ".join(m["label"].lower() for m in notset))
+    # Part 35: the screen words it in the person's language -- one key per shape, the field codes translated there
+    svars = {"job": job.title, "jd": bits[0], "jd_code": jd_code,
+             "blocking": ", ".join(m["label"].lower() for m in blocking), "blocking_codes": [m["field"] for m in blocking],
+             "notset": ", ".join(m["label"].lower() for m in notset), "notset_codes": [m["field"] for m in notset]}
     record(db, tenant, run, agent="job", action="propose_publish", outcome="proposed", entity_type="job_role", entity_id=job.id,
-           summary=f"Prepared \"Publish {job.title}\" for HR ({'; '.join(bits)}).", details={"card_id": str(c.id), "missing": [m["field"] for m in missing]})
+           summary=f"Prepared \"Publish {job.title}\" for HR ({'; '.join(bits)}).", details={"card_id": str(c.id), "missing": [m["field"] for m in missing]},
+           summary_key="autopilot.sum.propose_publish" + ("_blocking" if blocking else "") + ("_notset" if notset else ""), summary_vars=svars)
     return c

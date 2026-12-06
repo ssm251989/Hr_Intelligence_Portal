@@ -34,11 +34,14 @@ def joining_day(db: Session, tenant, run: Run, today: date | None = None) -> int
             except ValueError as exc:
                 db.rollback()
                 record(db, tenant, run, agent="onboarding", action="joined_rule", outcome="failed", entity_type="preboarding_case", entity_id=case.id,
-                       summary=f"Could not record {who} as joined: {exc}")
+                       summary=f"Could not record {who} as joined: {exc}",
+                       summary_key="autopilot.sum.joined_failed", summary_vars={"who": who, "error": str(exc)[:400]})
                 continue
             record(db, tenant, run, agent="onboarding", action="joined_rule", outcome="decided", rule_key="autopilot.rules.mark_joined_when_ready",
                    entity_type="preboarding_case", entity_id=case.id,
-                   summary=f"Recorded {who} as joined on {case.joining_date.isoformat()} (pre-boarding 100% ready); employee {out.get('employee_code') or 'record'} created.")
+                   summary=f"Recorded {who} as joined on {case.joining_date.isoformat()} (pre-boarding 100% ready); employee {out.get('employee_code') or 'record'} created.",
+                   summary_key="autopilot.sum.joined_rule" if out.get("employee_code") else "autopilot.sum.joined_rule_record",
+                   summary_vars={"who": who, "joining_date": case.joining_date.isoformat(), "code": out.get("employee_code") or ""})
             acted += 1
             continue
         if recently(db, tenant, agent="onboarding", action="propose_joined", entity_id=case.id):
@@ -48,7 +51,8 @@ def joining_day(db: Session, tenant, run: Run, today: date | None = None) -> int
                  permission="onboarding.preboarding.approve", entity_type="preboarding_case", entity_id=case.id, agent_column="onboarding")
         record(db, tenant, run, agent="onboarding", action="propose_joined", outcome="proposed", entity_type="preboarding_case", entity_id=case.id,
                summary=f"{who} is due to join ({case.joining_date.isoformat()}, pre-boarding {ready}% ready) - asked HR to confirm.",
-               details={"card_id": str(c.id)})
+               details={"card_id": str(c.id)}, summary_key="autopilot.sum.propose_joined",
+               summary_vars={"who": who, "joining_date": case.joining_date.isoformat(), "ready": ready})
         acted += 1
     return acted
 
@@ -80,7 +84,8 @@ def resignations(db: Session, tenant, run: Run, today: date | None = None) -> in
                  permission="separation.case.approve", entity_type="separation", entity_id=s.id, agent_column="onboarding")
         record(db, tenant, run, agent="exit", action="propose_resignation", outcome="proposed", entity_type="separation", entity_id=s.id,
                summary=f"{name} resigned on {s.submitted_on.isoformat()}; prepared the approval with last working day {lwd.isoformat()} "
-                       f"({s.notice_period_days} days' notice) for HR.", details={"card_id": str(c.id)})
+                       f"({s.notice_period_days} days' notice) for HR.", details={"card_id": str(c.id)}, summary_key="autopilot.sum.propose_resignation",
+               summary_vars={"name": name, "submitted": s.submitted_on.isoformat(), "lwd": lwd.isoformat(), "days": s.notice_period_days})
         acted += 1
     return acted
 
@@ -107,7 +112,8 @@ def exit_letters(db: Session, tenant, run: Run, today: date | None = None) -> in
                 notify(db, tenant, admins(db, tenant), f"{name} left on {s.approved_lwd.isoformat()} but the letters wait for: {'; '.join(blockers)[:300]}",
                        "/exits", entity_type="separation", entity_id=s.id)
                 record(db, tenant, run, agent="exit", action="escalate_blocked", outcome="escalated", entity_type="separation", entity_id=s.id,
-                       summary=f"{name}'s letters are blocked by: {'; '.join(blockers)[:300]} - told HR.", details={"blockers": blockers})
+                       summary=f"{name}'s letters are blocked by: {'; '.join(blockers)[:300]} - told HR.", details={"blockers": blockers},
+                       summary_key="autopilot.sum.escalate_blocked", summary_vars={"name": name, "blockers": "; ".join(blockers)[:300]})
                 acted += 1
             continue
         if rule(db, tenant, "exit_letters_auto"):
@@ -116,10 +122,12 @@ def exit_letters(db: Session, tenant, run: Run, today: date | None = None) -> in
             except ValueError as exc:
                 db.rollback()
                 record(db, tenant, run, agent="exit", action="letters_rule", outcome="failed", entity_type="separation", entity_id=s.id,
-                       summary=f"Could not issue {name}'s letters: {exc}")
+                       summary=f"Could not issue {name}'s letters: {exc}",
+                       summary_key="autopilot.sum.letters_failed", summary_vars={"name": name, "error": str(exc)[:400]})
                 continue
             record(db, tenant, run, agent="exit", action="letters_rule", outcome="decided", rule_key="autopilot.rules.exit_letters_auto",
-                   entity_type="separation", entity_id=s.id, summary=f"Issued {name}'s relieving and experience letters (clearance complete).")
+                   entity_type="separation", entity_id=s.id, summary=f"Issued {name}'s relieving and experience letters (clearance complete).",
+                   summary_key="autopilot.sum.letters_rule", summary_vars={"name": name})
             acted += 1
             continue
         if recently(db, tenant, agent="exit", action="propose_letters", entity_id=s.id):
@@ -128,7 +136,8 @@ def exit_letters(db: Session, tenant, run: Run, today: date | None = None) -> in
                  payload={"separation_id": str(s.id), "employee": name, "last_working_day": s.approved_lwd.isoformat()},
                  permission="separation.case.approve", entity_type="separation", entity_id=s.id, agent_column="onboarding")
         record(db, tenant, run, agent="exit", action="propose_letters", outcome="proposed", entity_type="separation", entity_id=s.id,
-               summary=f"{name}'s clearance is complete - asked HR to issue the letters.", details={"card_id": str(c.id)})
+               summary=f"{name}'s clearance is complete - asked HR to issue the letters.", details={"card_id": str(c.id)},
+               summary_key="autopilot.sum.propose_letters", summary_vars={"name": name})
         acted += 1
     return acted
 

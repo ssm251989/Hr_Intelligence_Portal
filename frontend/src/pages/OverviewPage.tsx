@@ -15,6 +15,7 @@ import AdminHomeChecklist from "../components/AdminHomeChecklist";
 import RefreshButton from "../components/RefreshButton";
 import StatCard from "../components/StatCard";
 import StatusChip, { statusColor } from "../components/StatusChip";
+import { useT } from "../i18n";
 import { HomeGreeting } from "../ui-kit";
 import { JobSummaryView } from "./ReportsPage";
 
@@ -24,8 +25,9 @@ function barColor(status: string) {
 }
 
 function PipelineFunnel({ pipeline }: { pipeline: PipelineResponse }) {
+  const t = useT();
   if (pipeline.by_status.length === 0) {
-    return <Typography color="text.secondary">No applications yet.</Typography>;
+    return <Typography color="text.secondary">{t("overviewPage.no_applications")}</Typography>;
   }
 
   return (
@@ -56,6 +58,7 @@ function PipelineFunnel({ pipeline }: { pipeline: PipelineResponse }) {
 }
 
 export default function OverviewPage() {
+  const t = useT();
   const [jobs, setJobs] = useState<JobRoleRead[]>([]);
   const [candidates, setCandidates] = useState<CandidateRead[]>([]);
   const [pipeline, setPipeline] = useState<PipelineResponse | null>(null);
@@ -71,7 +74,7 @@ export default function OverviewPage() {
         setCandidates(candidatesData);
         setPipeline(pipelineData);
       })
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load overview data")))
+      .catch((err) => setError(extractErrorMessage(err, t("overviewPage.load_failed"))))
       .finally(() => setLoading(false));
   };
 
@@ -99,15 +102,15 @@ export default function OverviewPage() {
       ) : (
         <>
           <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap mb={3}>
-            <StatCard label="Active Jobs" value={activeJobsCount} />
-            <StatCard label="Total Candidates" value={candidates.length} />
-            <StatCard label="Total Applications" value={pipeline?.total ?? 0} />
+            <StatCard label={t("overviewPage.active_jobs")} value={activeJobsCount} />
+            <StatCard label={t("overviewPage.total_candidates")} value={candidates.length} />
+            <StatCard label={t("overviewPage.total_applications")} value={pipeline?.total ?? 0} />
           </Stack>
 
           <Card variant="outlined" sx={{ mb: 3 }}>
             <CardContent>
               <Typography variant="h6" mb={2}>
-                Pipeline Funnel
+                {t("overviewPage.funnel")}
               </Typography>
               {pipeline && <PipelineFunnel pipeline={pipeline} />}
             </CardContent>
@@ -116,9 +119,9 @@ export default function OverviewPage() {
           <Card variant="outlined">
             <CardContent>
               <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
-                <Typography variant="h6">Job Summary</Typography>
+                <Typography variant="h6">{t("overviewPage.job_summary")}</Typography>
                 <Button component={RouterLink} to="/reports" size="small">
-                  Full Reports &rarr;
+                  {t("overviewPage.full_reports")} &rarr;
                 </Button>
               </Stack>
               <JobSummaryView jobs={jobs} />

@@ -11,7 +11,7 @@ import ProtectedRoute from "./auth/ProtectedRoute";
 import { useAuth } from "./auth/AuthContext";
 import ErrorBoundary from "./components/ErrorBoundary";
 import AppLayout from "./layout/AppLayout";
-import { I18nProvider } from "./i18n";
+import { I18nProvider, useT } from "./i18n";
 
 // Part 14 section 12: one bundle chunk per page (route-level code splitting).
 const CareersApplyPage = lazy(() => import("./careers/CareersApplyPage"));
@@ -85,7 +85,10 @@ const AgencyPortalPage = lazy(() => import("./pages/agency/AgencyPortalPage"));
 const SettingsHomePage = lazy(() => import("./pages/settings/SettingsHomePage"));
 const SettingsCategoryPage = lazy(() => import("./pages/settings/SettingsCategoryPage"));
 
-const PageLoading = () => <CircularProgress sx={{ m: 4 }} aria-label="Loading" />;
+function PageLoading() {
+  const t = useT();
+  return <CircularProgress sx={{ m: 4 }} aria-label={t("appShell.loading")} />;
+}
 
 // Part 17.9: old URLs redirect, keeping their filters (e.g. /directory?location=<office>).
 function KeepQuery({ to, extra }: { to: string; extra?: string }) {

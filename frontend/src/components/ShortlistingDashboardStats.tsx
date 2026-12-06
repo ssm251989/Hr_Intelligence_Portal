@@ -15,6 +15,7 @@ import { useTheme } from "@mui/material/styles";
 import { reportsApi } from "../api/client";
 import type { ShortlistingDashboardStatsResponse } from "../api/types";
 import { useT } from "../i18n";
+import { insightText } from "../i18n/serverText";
 import { Emoji, EmptyState, FriendlyError, StatTile } from "../ui-kit";
 import { formatMonthKey, pastMonthKeys } from "../utils/datetime";
 import LabeledDonutChart from "./LabeledDonutChart";
@@ -175,7 +176,7 @@ export default function ShortlistingDashboardStats({
             <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1 }}>
               {stats.insights.map((insight, i) => (
                 <Box component="li" key={i} sx={{ fontSize: 14, px: 1.25, py: 1, bgcolor: f.surface2, borderLeft: `3px solid ${f.sun}`, borderRadius: "0 8px 8px 0" }}>
-                  {insight}
+                  {insightText(insight, stats.insights_i18n?.[i])}
                 </Box>
               ))}
             </Box>

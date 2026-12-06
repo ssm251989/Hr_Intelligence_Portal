@@ -14,6 +14,7 @@ import { apiUrl, extractErrorMessage } from "../../api/client";
 import { BrandMark, LanguagePicker } from "../../components/careers/PublicAuthLayout";
 import { useT } from "../../i18n";
 
+import { dateLocale } from "../../utils/datetime";
 interface View { candidate_first_name: string; job_title: string; dates: string[]; chosen: string | null; note: string | null }
 
 // Part 18.19: the candidate picks one of the 3 joining dates HR proposed -- one click.
@@ -45,7 +46,7 @@ export default function JoiningDatePage() {
       await load();
     } catch (e) { setError(extractErrorMessage(e, t("joinpick.err"))); } finally { setBusy(null); }
   };
-  const nice = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const nice = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: f.ground }}>

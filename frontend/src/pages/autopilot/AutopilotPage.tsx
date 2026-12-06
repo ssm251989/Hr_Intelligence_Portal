@@ -17,7 +17,8 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 
 import { http } from "../../api/client";
-import { useT } from "../../i18n";
+import { tOr, useT } from "../../i18n";
+import { serverText } from "../../i18n/serverText";
 import { PageHeader, StatTile } from "../../ui-kit";
 import EmptyState from "../../ui-kit/EmptyState";
 import { formatDateTime } from "../../utils/datetime";
@@ -39,7 +40,9 @@ interface Waiting {
 }
 interface Item {
   id: string; agent: string; trigger: string; event?: string | null; action: string; outcome: Outcome; rule?: string | null;
-  summary: string; at?: string | null; link?: string | null; details?: { text?: string };
+  summary: string; at?: string | null; link?: string | null;
+  // Part 35: details.i18n = the summary's key + values (i18n/pages/autopilotSummaries.ts); older rows have none
+  details?: { text?: string; i18n?: { key?: string; vars?: Record<string, unknown> } | null };
   entity_type?: string | null; entity_id?: string | null;
 }
 
@@ -50,6 +53,32 @@ const OUTCOME_COLOR: Record<Outcome, "default" | "success" | "warning" | "info" 
 };
 const NUMBER_RULES = ["shortlist_min_score", "salary_max_over_band_pct", "joining_dates_after_days"];
 const RUNNABLE = ["watchdog", "sourcing", "onboarding", "exit", "briefing"];
+
+// Part 35: the activity line in the person's language. A value sent as a code (`why` + `why_code`, `where_codes`) is
+// worded here first; the server's English for it stays the fallback, as does the whole English summary.
+const CODE_WORDS: Record<string, string> = { blocking: "autopilot.missing", notset: "autopilot.missing" };
+function summaryOf(it: Item): string {
+  const i18n = it.details?.i18n;
+  if (!i18n?.key) return it.summary;
+  const raw = i18n.vars ?? {};
+  const plain: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(raw)) if (typeof v === "string" || typeof v === "number") plain[k] = v;
+  const vars: Record<string, unknown> = { ...plain };
+  for (const [k, v] of Object.entries(raw)) {
+    const m = /^(\w+)_codes?$/.exec(k);
+    if (!m) continue;
+    const name = m[1];
+    const word = (code: unknown) => tOr(`${CODE_WORDS[name] ?? `autopilot.sumpart.${name}`}.${String(code)}`, "", plain);
+    if (Array.isArray(v)) {
+      const words = v.map(word);
+      if (words.every(Boolean)) vars[name] = words.join(", ");
+    } else if (v) {
+      vars[name] = word(v) || plain[name] || "";
+    }
+    delete vars[k];
+  }
+  return serverText(i18n.key, null, it.summary, vars);
+}
 
 const agentOf = (byAgent?: string | null) => (byAgent ?? "").replace("autopilot.", "");
 const openPath = (w: Waiting) =>
@@ -271,7 +300,7 @@ export default function AutopilotPage() {
                       {t(`autopilot.agent.${it.agent}`)} · {t(`autopilot.trigger.${it.trigger}`)} · {it.at ? formatDateTime(it.at) : ""}
                     </Typography>
                   </Stack>
-                  <Typography variant="body2">{it.summary}</Typography>
+                  <Typography variant="body2">{summaryOf(it)}</Typography>
                   {it.rule && <Typography variant="caption" sx={{ color: f.muted }}>{t("autopilot.by_rule", { rule: t(`autopilot.rule.${it.rule.replace("autopilot.rules.", "")}`) })}</Typography>}
                 </Box>
                 <Stack spacing={0.5} alignItems="flex-end">
@@ -289,7 +318,7 @@ export default function AutopilotPage() {
 
       <Dialog open={!!open} onClose={() => setOpen(null)} maxWidth="sm" fullWidth>
         <DialogTitle>{t("autopilot.briefing_title")}</DialogTitle>
-        <DialogContent><Typography sx={{ whiteSpace: "pre-wrap" }}>{open?.details?.text ?? open?.summary}</Typography></DialogContent>
+        <DialogContent><Typography sx={{ whiteSpace: "pre-wrap" }}>{open?.details?.text ?? (open ? summaryOf(open) : "")}</Typography></DialogContent>
       </Dialog>
 
       <Dialog open={!!editing} onClose={() => setEditing(null)} maxWidth={editing?.kind === "agent_job_publish" ? "md" : editing?.kind === "agent_interview_outcome" ? "sm" : "xs"} fullWidth>
@@ -351,7 +380,7 @@ export default function AutopilotPage() {
             <Stack key={it.id} direction="row" spacing={1} alignItems="baseline" sx={{ py: 0.75, borderBottom: `1px solid ${f.line}` }}>
               <Chip size="small" color={OUTCOME_COLOR[it.outcome]} label={t(`autopilot.outcome.${it.outcome}`)} />
               <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2">{it.summary}</Typography>
+                <Typography variant="body2">{summaryOf(it)}</Typography>
                 <Typography variant="caption" sx={{ color: f.muted }}>{t(`autopilot.agent.${it.agent}`)} · {it.at ? formatDateTime(it.at) : ""}</Typography>
               </Box>
             </Stack>

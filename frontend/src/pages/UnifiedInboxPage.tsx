@@ -17,7 +17,8 @@ import { Link as RouterLink } from "react-router-dom";
 
 import { candidateEmailsApi } from "../api/candidateEmailsApi";
 import { experienceApi, intelligenceApi, workflowApi, type InboxItem, type InboxRow } from "../api/client";
-import { t as tr, useT, type TFunction } from "../i18n";
+import { t as tr, tOr, type TFunction, useT } from "../i18n";
+import { serverText, todoSubtitle } from "../i18n/serverText";
 import RefreshButton from "../components/RefreshButton";
 import { EmptyState, Emoji, FriendlyError, humanise, PageHeader, StatusChip } from "../ui-kit";
 import { formatDateTime } from "../utils/datetime";
@@ -226,13 +227,13 @@ export default function UnifiedInboxPage() {
                       {item.received_at && <Typography sx={{ fontSize: 12, color: f.muted }}>{formatDateTime(item.received_at)}</Typography>}
                     </Stack>
                   )}
-                  <Typography sx={{ fontWeight: item.kind === "candidate_email" && !item.unread ? 500 : 700 }}>{item.title}</Typography>
+                  <Typography sx={{ fontWeight: item.kind === "candidate_email" && !item.unread ? 500 : 700 }}>{serverText(item.title_i18n, null, item.title, item.title_vars)}</Typography>
                   {item.kind === "candidate_email" && item.summary && (
                     <Typography sx={{ fontSize: 14, fontWeight: item.unread ? 700 : 400 }}>{item.summary}</Typography>
                   )}
                   <Typography sx={{ color: f.muted, fontSize: 13 }}>
-                    {(() => { const k = `approvalsPage.kind.${item.kind}`; const x = t(k); return x !== k ? x : humanise(item.kind); })()}
-                    {item.subtitle ? ` · ${item.subtitle}` : ""}
+                    {tOr(`approvalsPage.kind.${item.kind}`, humanise(item.kind))}
+                    {item.subtitle ? ` · ${todoSubtitle(item.subtitle)}` : ""}
                   </Typography>
                 </Box>
                 {item.due_at && <DueChip due={item.due_at} />}

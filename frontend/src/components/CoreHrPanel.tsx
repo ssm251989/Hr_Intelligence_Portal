@@ -18,7 +18,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 
 import { coreHrApi, extractErrorMessage, type DepartmentRow, type EmployeeRow, type PositionRow } from "../api/client";
-import { t as tr } from "../i18n";
+import { t as tr, tOr } from "../i18n";
 
 // Part 7 (docs/HRMS_COMPLETE_SPEC.txt): org model + employee master, scoped down the same
 // way every other part's admin surface has been -- plain lists + simple create forms, a
@@ -42,7 +42,7 @@ function EmployeesTab() {
     coreHrApi
       .employees()
       .then(setEmployees)
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load employees")))
+      .catch((err) => setError(extractErrorMessage(err, tr("coreHrPanel.load_employees_failed"))))
       .finally(() => setLoading(false));
   };
 
@@ -56,7 +56,7 @@ function EmployeesTab() {
       setLastName("");
       load();
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to create employee"));
+      setError(extractErrorMessage(err, tr("coreHrPanel.create_employee_failed")));
     }
   };
 
@@ -64,9 +64,9 @@ function EmployeesTab() {
     const field = revealTarget[employeeId] || "pan";
     try {
       const { value } = await coreHrApi.revealEncryptedField(employeeId, field);
-      setRevealField((prev) => ({ ...prev, [employeeId]: value || "(not set)" }));
+      setRevealField((prev) => ({ ...prev, [employeeId]: value || tr("coreHrPanel.not_set") }));
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to reveal field"));
+      setError(extractErrorMessage(err, tr("coreHrPanel.reveal_failed")));
     }
   };
 
@@ -78,10 +78,10 @@ function EmployeesTab() {
         </Alert>
       )}
       <Stack direction="row" spacing={1} mb={2} alignItems="center">
-        <TextField size="small" label="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-        <TextField size="small" label="Last name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+        <TextField size="small" label={tr("coreHrPanel.first_name")} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+        <TextField size="small" label={tr("coreHrPanel.last_name")} value={lastName} onChange={(e) => setLastName(e.target.value)} />
         <Button size="small" variant="contained" onClick={handleCreate} disabled={!firstName}>
-          Add employee
+          {tr("coreHrPanel.add_employee")}
         </Button>
       </Stack>
       {loading ? (
@@ -97,7 +97,7 @@ function EmployeesTab() {
                       {e.first_name} {e.last_name || ""}
                     </Typography>
                     <Chip label={e.employee_code} size="small" variant="outlined" />
-                    <Chip label={e.status} size="small" />
+                    <Chip label={tOr(`coreHrPanel.emp_status.${e.status}`, e.status)} size="small" />
                   </Stack>
                 }
                 secondary={
@@ -105,12 +105,12 @@ function EmployeesTab() {
                     <Select size="small" value={revealTarget[e.id] || "pan"} onChange={(ev) => setRevealTarget((prev) => ({ ...prev, [e.id]: ev.target.value as (typeof ENCRYPTED_FIELDS)[number] }))}>
                       {ENCRYPTED_FIELDS.map((f) => (
                         <MenuItem key={f} value={f}>
-                          {f}
+                          {tr(`coreHrPanel.field.${f}`)}
                         </MenuItem>
                       ))}
                     </Select>
                     <Button size="small" onClick={() => handleReveal(e.id)}>
-                      Reveal (audited)
+                      {tr("coreHrPanel.reveal")}
                     </Button>
                     {revealField[e.id] && <Typography variant="caption">{revealField[e.id]}</Typography>}
                   </Stack>
@@ -120,7 +120,7 @@ function EmployeesTab() {
           ))}
           {employees.length === 0 && (
             <Typography variant="body2" color="text.secondary">
-              No employees yet.
+              {tr("coreHrPanel.no_employees")}
             </Typography>
           )}
         </List>
@@ -143,7 +143,7 @@ function OrgTab() {
         setDepartments(d);
         setPositions(p);
       })
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load org data")));
+      .catch((err) => setError(extractErrorMessage(err, tr("coreHrPanel.load_org_failed"))));
   };
 
   useEffect(load, []);
@@ -155,7 +155,7 @@ function OrgTab() {
       setDeptName("");
       load();
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to create department"));
+      setError(extractErrorMessage(err, tr("coreHrPanel.create_department_failed")));
     }
   };
 
@@ -167,7 +167,7 @@ function OrgTab() {
       setPosTitle("");
       load();
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to create position"));
+      setError(extractErrorMessage(err, tr("coreHrPanel.create_position_failed")));
     }
   };
 
@@ -179,12 +179,12 @@ function OrgTab() {
         </Alert>
       )}
       <Typography variant="subtitle2" mb={1}>
-        Departments
+        {tr("coreHrPanel.departments")}
       </Typography>
       <Stack direction="row" spacing={1} mb={2}>
-        <TextField size="small" label="Name" value={deptName} onChange={(e) => setDeptName(e.target.value)} />
+        <TextField size="small" label={tr("coreHrPanel.name")} value={deptName} onChange={(e) => setDeptName(e.target.value)} />
         <Button size="small" variant="contained" onClick={handleCreateDepartment} disabled={!deptName}>
-          Add department
+          {tr("coreHrPanel.add_department")}
         </Button>
       </Stack>
       <List dense disablePadding sx={{ mb: 2 }}>
@@ -196,13 +196,13 @@ function OrgTab() {
       </List>
 
       <Typography variant="subtitle2" mb={1}>
-        Positions
+        {tr("coreHrPanel.positions")}
       </Typography>
       <Stack direction="row" spacing={1} mb={2}>
-        <TextField size="small" label="Code" value={posCode} onChange={(e) => setPosCode(e.target.value)} />
-        <TextField size="small" label="Title" value={posTitle} onChange={(e) => setPosTitle(e.target.value)} />
+        <TextField size="small" label={tr("coreHrPanel.code")} value={posCode} onChange={(e) => setPosCode(e.target.value)} />
+        <TextField size="small" label={tr("coreHrPanel.title")} value={posTitle} onChange={(e) => setPosTitle(e.target.value)} />
         <Button size="small" variant="contained" onClick={handleCreatePosition} disabled={!posCode || !posTitle}>
-          Add position
+          {tr("coreHrPanel.add_position")}
         </Button>
       </Stack>
       <List dense disablePadding>
@@ -213,7 +213,7 @@ function OrgTab() {
                 <Stack direction="row" spacing={1} alignItems="center">
                   <Typography variant="body2">{p.title}</Typography>
                   <Chip label={p.code} size="small" variant="outlined" />
-                  <Chip label={p.status} size="small" color={p.status === "vacant" ? "default" : "success"} />
+                  <Chip label={tOr(`coreHrPanel.pos_status.${p.status}`, p.status)} size="small" color={p.status === "vacant" ? "default" : "success"} />
                 </Stack>
               }
             />
@@ -221,7 +221,7 @@ function OrgTab() {
         ))}
         {positions.length === 0 && (
           <Typography variant="body2" color="text.secondary">
-            No positions yet.
+            {tr("coreHrPanel.no_positions")}
           </Typography>
         )}
       </List>
@@ -241,14 +241,14 @@ export default function CoreHrPanel({ only }: { only?: (typeof TABS)[number] } =
     <Card variant="outlined">
       <CardContent>
         <Typography variant="h6" mb={1}>
-          Core HR
+          {tr("coreHrPanel.heading")}
         </Typography>
         <Typography variant="body2" color="text.secondary" mb={2}>
           {tr("settings.corehr.intro")}
         </Typography>
         {!only && (<Tabs value={tab} onChange={(_e, value) => setTab(value)} sx={{ mb: 2 }}>
           {TABS.map((t) => (
-            <Tab key={t} label={t} value={t} />
+            <Tab key={t} label={tr(`coreHrPanel.tab.${t}`)} value={t} />
           ))}
         </Tabs>)}
         {tab === "Employees" && <EmployeesTab />}

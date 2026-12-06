@@ -132,7 +132,7 @@ export default function TestEmailProviderPage() {
                     <TableCell>
                       <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
                         <Typography sx={{ fontSize: 14, fontWeight: 700, wordBreak: "break-all" }}>{m.address}</Typography>
-                        <StatusChip tone="muted" emoji="label" label="TEST" />
+                        <StatusChip tone="muted" emoji="label" label={t("testEmailPage.test_tag")} />
                       </Stack>
                     </TableCell>
                     <TableCell>{m.display_name ?? "-"}<Typography sx={{ fontSize: 12, color: f.muted }}>{[m.employee_code, t("tp.created_on", { date: fmt.date(m.created_at) })].filter(Boolean).join(" · ")}</Typography></TableCell>

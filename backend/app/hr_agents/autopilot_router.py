@@ -35,7 +35,9 @@ def _viewer(db: Session = Depends(get_db), user: User = Depends(get_current_user
 def _item(a: AgentActivity) -> dict:
     return {"id": str(a.id), "agent": a.agent, "trigger": a.trigger, "event": a.event, "action": a.action, "outcome": a.outcome, "rule": a.rule,
             "entity_type": a.entity_type, "entity_id": str(a.entity_id) if a.entity_id else None, "summary": a.summary,
-            "at": a.created_at.isoformat() if a.created_at else None, "link": _link(a)}
+            "at": a.created_at.isoformat() if a.created_at else None, "link": _link(a),
+            # Part 35: the key + values for the summary in the person's language (the English above stays the fallback)
+            **({"details": {"i18n": (a.details or {})["i18n"]}} if isinstance((a.details or {}).get("i18n"), dict) else {})}
 
 
 def _link(a: AgentActivity) -> Optional[str]:

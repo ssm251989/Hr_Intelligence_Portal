@@ -126,7 +126,8 @@ def run_events(db: Session, tenant, now: Optional[datetime] = None) -> dict:
                 log.exception("autopilot handler %s failed", handler.__name__)
                 db.rollback()
                 record(db, tenant, Run("event", row.action), agent=_agent_of(handler), action=handler.__name__, outcome="failed",
-                       entity_type="application", entity_id=app.id, summary=f"{handler.__name__} failed: {type(exc).__name__}: {exc}"[:500])
+                       entity_type="application", entity_id=app.id, summary=f"{handler.__name__} failed: {type(exc).__name__}: {exc}"[:500],
+                   summary_key="autopilot.sum.handler_failed", summary_vars={"handler": handler.__name__, "error": f"{type(exc).__name__}: {exc}"[:400]})
             db.refresh(app)
     state_set(db, tenant, CURSOR, {"at": (last if len(rows) == BATCH else upto).isoformat()})
     out = {"events": len(rows), "handled": handled}
@@ -158,7 +159,8 @@ def _track(db: Session, tenant, application, row) -> int:
     job = f" ({n['job']})" if n["job"] else ""
     record(db, tenant, Run("event", row.action), agent=agent, action=f"step_{row.action}"[:60], outcome=outcome, entity_type="application",
            entity_id=application.id, summary=f"{text.format(candidate=n['candidate'], score=score_round(application.composite_score))}{job}.",
-           details={"by": row.actor, "audit_id": str(row.id)})
+           details={"by": row.actor, "audit_id": str(row.id)}, summary_key=f"autopilot.sum.step.{row.action}",
+           summary_vars={"candidate": n["candidate"], "score": score_round(application.composite_score), "job_suffix": job})
     return 1
 
 
@@ -180,7 +182,8 @@ def _job_event(db: Session, tenant, row) -> int:
             log.exception("autopilot handler %s failed", handler.__name__)
             db.rollback()
             record(db, tenant, Run("event", row.action), agent=_agent_of(handler), action=handler.__name__, outcome="failed",
-                   entity_type="job_role", entity_id=job.id, summary=f"{handler.__name__} failed: {type(exc).__name__}: {exc}"[:500])
+                   entity_type="job_role", entity_id=job.id, summary=f"{handler.__name__} failed: {type(exc).__name__}: {exc}"[:500],
+                   summary_key="autopilot.sum.handler_failed", summary_vars={"handler": handler.__name__, "error": f"{type(exc).__name__}: {exc}"[:400]})
     return handled
 
 
@@ -194,7 +197,8 @@ def _interview_event(db: Session, tenant, row) -> int:
             log.exception("autopilot handler %s failed", handler.__name__)
             db.rollback()
             record(db, tenant, Run("event", row.action), agent="scheduling", action=handler.__name__, outcome="failed", entity_type="interview",
-                   entity_id=row.entity_id, summary=f"{handler.__name__} failed: {type(exc).__name__}: {exc}"[:500])
+                   entity_id=row.entity_id, summary=f"{handler.__name__} failed: {type(exc).__name__}: {exc}"[:500],
+                   summary_key="autopilot.sum.handler_failed", summary_vars={"handler": handler.__name__, "error": f"{type(exc).__name__}: {exc}"[:400]})
     return handled
 
 
@@ -207,7 +211,10 @@ def _track_job(db: Session, tenant, job, row) -> int:
     details = row.details or {}
     where = ", ".join(label for key, label in WHERE.items() if (details.get("published_platforms") or {}).get(key)) or "no channel chosen"
     record(db, tenant, Run("event", row.action), agent=agent, action=f"step_{row.action}"[:60], outcome=outcome, entity_type="job_role",
-           entity_id=job.id, summary=text.format(job=job.title or "The job", where=where) + ".", details={"by": row.actor, "audit_id": str(row.id)})
+           entity_id=job.id, summary=text.format(job=job.title or "The job", where=where) + ".", details={"by": row.actor, "audit_id": str(row.id)},
+           summary_key=f"autopilot.sum.jobstep.{row.action}",
+           summary_vars={"job": job.title or "The job", "where": where,
+                         "where_codes": [key for key in WHERE if (details.get("published_platforms") or {}).get(key)] or ["none"]})
     return 1
 
 

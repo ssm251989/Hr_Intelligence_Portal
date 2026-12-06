@@ -41,8 +41,14 @@ def rule(db: Session, tenant, name: str):
 
 
 def record(db: Session, tenant, run: Run, *, agent: str, action: str, outcome: str, summary: str, entity_type: Optional[str] = None,
-           entity_id=None, rule_key: Optional[str] = None, details: Optional[dict] = None):
+           entity_id=None, rule_key: Optional[str] = None, details: Optional[dict] = None, summary_key: str = "",
+           summary_vars: Optional[dict] = None):
+    """`summary` stays the English; `summary_key` + `summary_vars` (Part 35) let the screen show it in the person's
+    language (frontend i18n/pages/autopilotSummaries.ts) -- kept in details["i18n"], so no new column."""
     from app.models.autopilot import AgentActivity
+
+    if summary_key:
+        details = {**(details or {}), "i18n": {"key": summary_key, "vars": dict(summary_vars or {})}}
 
     row = AgentActivity(tenant_id=tenant.tenant_id, agent=agent, trigger=run.trigger, event=run.event, action=action, outcome=outcome,
                         rule=rule_key, entity_type=entity_type, entity_id=entity_id, summary=summary[:2000], details=_jsonable(details or {}),

@@ -26,7 +26,8 @@ def run(db: Session, tenant, run_: Run, now: Optional[datetime] = None) -> dict:
             out[name] = check(db, tenant, run_, stale, hours, now)
         except Exception as exc:  # noqa: BLE001 -- one check never stops the others
             db.rollback()
-            record(db, tenant, run_, agent="watchdog", action=f"check_{name}", outcome="failed", summary=f"Watchdog check '{name}' failed: {type(exc).__name__}: {exc}"[:500])
+            record(db, tenant, run_, agent="watchdog", action=f"check_{name}", outcome="failed", summary=f"Watchdog check '{name}' failed: {type(exc).__name__}: {exc}"[:500],
+                   summary_key="autopilot.sum.watchdog_check_failed", summary_vars={"name": name, "error": f"{type(exc).__name__}: {exc}"[:400]})
             out[name] = "failed"
     return out
 
@@ -38,12 +39,12 @@ def _apps(db, tenant, statuses, stale):
                                          Application.removed_at.is_(None), Application.updated_at <= stale).all())
 
 
-def _escalate(db, tenant, run_, *, action, entity, entity_type, to, subject, link, summary, details=None) -> int:
+def _escalate(db, tenant, run_, *, action, entity, entity_type, to, subject, link, summary, details=None, summary_key="", summary_vars=None) -> int:
     if recently(db, tenant, agent="watchdog", action=action, entity_id=entity):
         return 0
     notify(db, tenant, to, subject, link, entity_type=entity_type, entity_id=entity)
     record(db, tenant, run_, agent="watchdog", action=action, outcome="escalated", entity_type=entity_type, entity_id=entity, summary=summary,
-           details={"to": sorted(set(to)), **(details or {})})
+           details={"to": sorted(set(to)), **(details or {})}, summary_key=summary_key, summary_vars=summary_vars)
     return 1
 
 
@@ -62,7 +63,8 @@ def screened_waiting(db, tenant, run_, stale, hours, now) -> int:
         n += _escalate(db, tenant, run_, action="stale_screened", entity=job.id, entity_type="job_role", to=job_people(db, tenant, job),
                        subject=f"{job.title}: {len(apps)} screened candidate(s) have waited over {hours} h for a shortlist decision.",
                        link="/shortlisting/list", summary=f"{job.title}: {len(apps)} screened candidate(s) waiting over {hours} h - reminded the job owner.",
-                       details={"count": len(apps)})
+                       details={"count": len(apps)}, summary_key="autopilot.sum.stale_screened",
+                       summary_vars={"job": job.title, "count": len(apps), "hours": hours})
     return n
 
 
@@ -77,7 +79,8 @@ def salary_waiting(db, tenant, run_, stale, hours, now) -> int:
         job = db.get(JobRole, app.job_role_id)
         n += _escalate(db, tenant, run_, action="stale_salary", entity=app.id, entity_type="application", to=_approver_emails(db, tenant, job) if job else admins(db, tenant),
                        subject=f"{nm['candidate']} ({nm['job']}) has waited over {hours} h for a salary decision.", link="/salary",
-                       summary=f"Salary decision for {nm['candidate']} waiting over {hours} h - reminded the approvers.")
+                       summary=f"Salary decision for {nm['candidate']} waiting over {hours} h - reminded the approvers.",
+                       summary_key="autopilot.sum.stale_salary", summary_vars={"candidate": nm["candidate"], "hours": hours})
     return n
 
 
@@ -92,13 +95,15 @@ def documents_waiting(db, tenant, run_, stale, hours, now) -> int:
         if st["all_received"] and not st["all_approved"]:
             subject = f"{nm['candidate']}'s joining documents are all in and waiting for review."
             summary = f"{nm['candidate']}'s documents waiting for HR review over {hours} h - reminded HR."
+            key, svars = "autopilot.sum.stale_documents_review", {"candidate": nm["candidate"], "hours": hours}
         elif st["missing"]:
             subject = f"{nm['candidate']} still hasn't uploaded: {', '.join(st['missing'])} - the reminders didn't help, maybe call."
             summary = f"{nm['candidate']} still missing {', '.join(st['missing'])} after reminders - told HR."
+            key, svars = "autopilot.sum.stale_documents_missing", {"candidate": nm["candidate"], "missing": ", ".join(st["missing"])}
         else:
             continue
         n += _escalate(db, tenant, run_, action="stale_documents", entity=app.id, entity_type="application", to=job_people(db, tenant, _job(db, app)),
-                       subject=subject, link=f"/bgv?application={app.id}", summary=summary)
+                       subject=subject, link=f"/bgv?application={app.id}", summary=summary, summary_key=key, summary_vars=svars)
     return n
 
 
@@ -116,7 +121,9 @@ def bgv_overdue(db, tenant, run_, stale, hours, now) -> int:
         nm, ag = names(db, app), db.get(RecruitmentAgency, a.agency_id)
         n += _escalate(db, tenant, run_, action="bgv_overdue", entity=app.id, entity_type="application", to=job_people(db, tenant, _job(db, app)),
                        subject=f"BGV for {nm['candidate']} is {(today - a.due_date).days} days overdue at {ag.name if ag else 'the vendor'} - please call them.",
-                       link=f"/bgv?application={app.id}", summary=f"BGV for {nm['candidate']} overdue at {ag.name if ag else 'the vendor'} - told HR.")
+                       link=f"/bgv?application={app.id}", summary=f"BGV for {nm['candidate']} overdue at {ag.name if ag else 'the vendor'} - told HR.",
+                       summary_key="autopilot.sum.bgv_overdue" if ag else "autopilot.sum.bgv_overdue_no_vendor",
+                       summary_vars={"candidate": nm["candidate"], "vendor": ag.name if ag else ""})
     return n
 
 
@@ -140,12 +147,14 @@ def offers_unsigned(db, tenant, run_, stale, hours, now) -> int:
                 db.rollback()
                 continue
             record(db, tenant, run_, agent="watchdog", action="resend_offer", outcome="done", entity_type="application", entity_id=app.id,
-                   summary=f"{nm['candidate']}'s offer was unsigned for over {hours} h - sent it again.")
+                   summary=f"{nm['candidate']}'s offer was unsigned for over {hours} h - sent it again.",
+                   summary_key="autopilot.sum.resend_offer", summary_vars={"candidate": nm["candidate"], "hours": hours})
             n += 1
             continue
         n += _escalate(db, tenant, run_, action="offer_unsigned", entity=app.id, entity_type="application", to=job_people(db, tenant, _job(db, app)),
                        subject=f"{nm['candidate']} still hasn't signed the offer for {nm['job']}, even after a reminder - maybe call.", link="/offers",
-                       summary=f"{nm['candidate']}'s offer still unsigned after the reminder - told the recruiter.")
+                       summary=f"{nm['candidate']}'s offer still unsigned after the reminder - told the recruiter.",
+                       summary_key="autopilot.sum.offer_unsigned", summary_vars={"candidate": nm["candidate"]})
     return n
 
 
@@ -166,7 +175,8 @@ def joining_dates_unchosen(db, tenant, run_, stale, hours, now) -> int:
         nm = names(db, app)
         n += _escalate(db, tenant, run_, action="joining_unchosen", entity=app.id, entity_type="application", to=job_people(db, tenant, _job(db, app)),
                        subject=f"{nm['candidate']} hasn't picked a joining date ({', '.join(info['proposed'])}) - maybe call.", link="/offers",
-                       summary=f"{nm['candidate']} hasn't chosen a joining date for over {hours} h - told the recruiter.")
+                       summary=f"{nm['candidate']} hasn't chosen a joining date for over {hours} h - told the recruiter.",
+                       summary_key="autopilot.sum.joining_unchosen", summary_vars={"candidate": nm["candidate"], "hours": hours})
     return n
 
 
@@ -184,7 +194,8 @@ def interview_problems(db, tenant, run_, stale, hours, now) -> int:
             continue
         n += _escalate(db, tenant, run_, action="interview_problem", entity=app.id, entity_type="application", to=job_people(db, tenant, _job(db, app)),
                        subject=f"{p['name']}'s interview for {p.get('job') or 'the job'} isn't being arranged ({p.get('reason') or p['kind']}) - needs you.",
-                       link="/interviews/list", summary=f"Interview scheduling stuck for {p['name']} ({p.get('reason') or p['kind']}) - told the recruiter.")
+                       link="/interviews/list", summary=f"Interview scheduling stuck for {p['name']} ({p.get('reason') or p['kind']}) - told the recruiter.",
+                       summary_key="autopilot.sum.interview_problem", summary_vars={"name": p["name"], "reason": p.get("reason") or p["kind"]})
     return n
 
 
@@ -198,7 +209,8 @@ def approvals_waiting(db, tenant, run_, stale, hours, now) -> int:
         return 0
     notify(db, tenant, admins(db, tenant), f"{len(rows)} approval card(s) have waited over {hours} h in My approvals.", "/approvals")
     record(db, tenant, run_, agent="watchdog", action="stale_approvals", outcome="escalated",
-           summary=f"{len(rows)} approval card(s) waiting over {hours} h - reminded the admins.", details={"titles": [r.title for r in rows[:10]]})
+           summary=f"{len(rows)} approval card(s) waiting over {hours} h - reminded the admins.", details={"titles": [r.title for r in rows[:10]]},
+           summary_key="autopilot.sum.stale_approvals", summary_vars={"count": len(rows), "hours": hours})
     return 1
 
 

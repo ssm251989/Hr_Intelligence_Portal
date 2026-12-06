@@ -3,6 +3,7 @@ import MenuItem from "@mui/material/MenuItem";
 
 import { extractErrorMessage, hasErrorCode, interviewSchedulingApi } from "../api/client";
 import { shortlistStatusOf, type CandidateApplicationRow } from "../api/types";
+import { useT } from "../i18n";
 
 // Shared by every List page that can show a Shortlisted ('hr_selected') row -- Shortlisting
 // List and Screening List alike, since Screening List's own applications query has no
@@ -34,6 +35,7 @@ export default function RetryNegotiationMenuItem({
   onError: (message: string) => void;
 }) {
   const [retrying, setRetrying] = useState(false);
+  const t = useT();
 
   const handleClick = async () => {
     onClose();
@@ -43,16 +45,16 @@ export default function RetryNegotiationMenuItem({
       if (result.outcome !== "started") {
         onError(
           result.reason
-            ? `Retry for ${row.candidate_name || "this candidate"} did not start a new negotiation: ${result.reason}`
-            : `Retry for ${row.candidate_name || "this candidate"} did not start a new negotiation -- check Remarks/the Interview Log tracker for why (e.g. the HR mailbox still isn't reachable).`,
+            ? t("retrySched.not_started_reason", { name: row.candidate_name || t("retrySched.this_candidate"), reason: result.reason })
+            : t("retrySched.not_started", { name: row.candidate_name || t("retrySched.this_candidate") }),
         );
       }
       onDone();
     } catch (err) {
       if (hasErrorCode(err, "TRACKER_LOCKED")) {
-        onError("Tracker file is open in Excel -- close it and retry.");
+        onError(t("retrySched.tracker_locked"));
       } else {
-        onError(extractErrorMessage(err, "Failed to retry interview scheduling"));
+        onError(extractErrorMessage(err, t("retrySched.failed")));
       }
     } finally {
       setRetrying(false);
@@ -61,7 +63,7 @@ export default function RetryNegotiationMenuItem({
 
   return (
     <MenuItem disabled={retrying} onClick={handleClick}>
-      Retry Scheduling
+      {t("retrySched.menu")}
     </MenuItem>
   );
 }

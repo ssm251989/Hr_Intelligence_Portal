@@ -12,6 +12,7 @@ import { LanguagePicker } from "../../components/careers/PublicAuthLayout";
 import { useT } from "../../i18n";
 import { Emoji } from "../../ui-kit";
 
+import { dateLocale } from "../../utils/datetime";
 interface Check {
   genuine: boolean; valid: boolean; company: string; title?: string; issued_to?: string | null; employee_code?: string | null;
   issued_on?: string | null; reference?: string | null; version?: number; signed?: boolean | null; note?: string | null;
@@ -30,7 +31,7 @@ export default function VerifyLetterPage() {
   }, [token]);
 
   const ok = check?.genuine && check.valid;
-  const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : "-");
+  const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(dateLocale(), { day: "numeric", month: "long", year: "numeric" }) : "-");
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default", px: 2, py: 5 }}>
       <Box sx={{ maxWidth: 560, mx: "auto" }}>
