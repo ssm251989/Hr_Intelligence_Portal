@@ -206,3 +206,75 @@ def register_all() -> None:
     register_permission("security", "audit", "export")
 
     _registered = True
+
+
+# ---- Part 35.4b: plain English names (Settings > Roles > Edit permissions showed codes like "screening.view") ----
+# The screens show the bundle text under "permission.<code>" (frontend/src/i18n/pages/permissionNames*.ts); the English
+# bundle is generated from english_name() below by scripts/gen_setting_i18n.py, so the two never drift.
+
+MODULE_NAMES = {
+    "agency": "Agency portal", "agents": "Agents", "ai": "AI", "analytics": "Reports and analytics", "assets": "Assets",
+    "compensation": "Compensation", "copilot": "HR assistant", "core_hr": "People", "helpdesk": "Helpdesk", "iam": "Access control",
+    "onboarding": "Onboarding", "performance": "Performance", "platform": "Platform", "privacy": "Privacy", "recruitment": "Hiring",
+    "security": "Security", "separation": "Exits", "separation_hr": "Exit interviews (HR only)", "workflow": "Approval workflows",
+}
+
+RESOURCE_NAMES = {
+    ("agency", "portal"): "the agency portal", ("agents", "run"): "agent runs", ("agents", "suggestion"): "agent suggestions",
+    ("ai", "decision_log"): "the AI decision log", ("ai", "governance"): "AI rules", ("analytics", "dashboard"): "dashboards",
+    ("analytics", "metrics"): "metrics", ("analytics", "predictive"): "predictions", ("analytics", "report"): "reports",
+    ("assets", "asset"): "assets", ("assets", "self"): "their own assets", ("compensation", "planning"): "pay reviews",
+    ("copilot", "chat"): "the HR assistant", ("copilot", "knowledge"): "the HR assistant's knowledge",
+    ("core_hr", "employee"): "employees", ("core_hr", "employment"): "employment records", ("core_hr", "import"): "employee imports",
+    ("core_hr", "letter"): "letters", ("core_hr", "org"): "the org structure", ("helpdesk", "kb"): "help articles",
+    ("helpdesk", "queue"): "helpdesk queues", ("helpdesk", "self"): "their own requests", ("helpdesk", "sla"): "response times (SLA)",
+    ("helpdesk", "ticket"): "helpdesk requests", ("iam", "access_review"): "who can see what", ("iam", "delegations"): "delegations",
+    ("iam", "field_security"): "private fields", ("iam", "impersonation"): "sign-in as another user", ("iam", "role_assignments"): "role assignments",
+    ("iam", "roles"): "roles", ("onboarding", "assignment_rule"): "task assignment rules", ("onboarding", "bgv"): "background checks",
+    ("onboarding", "dashboard"): "the onboarding dashboard", ("onboarding", "plan"): "onboarding plans", ("onboarding", "preboarding"): "new joiners",
+    ("onboarding", "task"): "onboarding tasks", ("performance", "calibration"): "rating calibration", ("performance", "cycle"): "review cycles",
+    ("performance", "feedback"): "feedback", ("performance", "goal"): "goals", ("performance", "marketplace"): "the internal job marketplace",
+    ("performance", "one_on_one"): "one-on-ones", ("performance", "review"): "performance reviews", ("performance", "self"): "their own goals and reviews",
+    ("performance", "succession"): "succession plans", ("performance", "talent"): "talent reviews", ("platform", "api_keys"): "API keys and webhooks",
+    ("platform", "comms"): "emails and messages", ("platform", "connections"): "connected services", ("platform", "settings"): "settings",
+    ("platform", "users"): "users", ("privacy", "breach"): "data breaches", ("privacy", "consent"): "consent records",
+    ("privacy", "notice"): "the privacy notice", ("privacy", "request"): "privacy requests", ("privacy", "retention"): "data deletion",
+    ("recruitment", "agency"): "agencies", ("recruitment", "application"): "applications", ("recruitment", "availability"): "interviewer availability",
+    ("recruitment", "bgv"): "background checks", ("recruitment", "candidate"): "candidates", ("recruitment", "interview"): "interviews",
+    ("recruitment", "job"): "jobs", ("recruitment", "offer"): "offers", ("recruitment", "pipeline"): "hiring stages",
+    ("recruitment", "prompt"): "AI prompts", ("recruitment", "requisition"): "job requests", ("recruitment", "salary"): "salary details",
+    ("recruitment", "screening"): "screening", ("recruitment", "shortlisting"): "shortlisting", ("security", "audit"): "the audit log",
+    ("separation", "case"): "exits", ("separation", "clearance"): "exit clearance", ("separation", "self"): "their own resignation",
+    ("separation_hr", "exit_interview"): "exit interview answers", ("workflow", "definitions"): "approval workflows",
+    ("workflow", "instances"): "approval requests",
+}
+
+ACTION_NAMES = {
+    "view": "See {r}", "create": "Add {r}", "edit": "Change {r}", "delete": "Delete {r}", "approve": "Approve {r}",
+    "export": "Download {r}", "view_sensitive": "See private details in {r}", "configure": "Set up {r}", "manage": "Manage {r}",
+}
+
+
+# where "<action> <resource>" reads badly
+NAME_OVERRIDES = {
+    "agency.portal.create": "Submit candidates through the agency portal", "agents.run.create": "Run agents",
+    "assets.self.create": "Ask for assets for themselves", "helpdesk.self.create": "Raise their own requests",
+    "separation.self.create": "Resign (start their own exit)", "iam.impersonation.create": "Sign in as another user",
+    "privacy.retention.create": "Plan data deletion", "recruitment.screening.create": "Run screening",
+    "recruitment.screening.delete": "Delete screening results", "recruitment.shortlisting.create": "Shortlist candidates",
+    "recruitment.shortlisting.delete": "Remove candidates from the shortlist", "onboarding.preboarding.approve": "Make new joiners employees",
+    "onboarding.bgv.create": "Start background checks", "recruitment.bgv.create": "Start background checks",
+    "performance.calibration.create": "Start rating calibration", "copilot.chat.view": "Use the HR assistant",
+    "core_hr.import.create": "Import employees", "recruitment.requisition.create": "Raise job requests",
+    "performance.marketplace.create": "Post to the internal job marketplace",
+}
+
+
+def english_name(p: PermissionDef) -> str:
+    """"recruitment.job.create" -> "Add jobs"; a permission's own label wins."""
+    if p.label:
+        return p.label
+    if p.code in NAME_OVERRIDES:
+        return NAME_OVERRIDES[p.code]
+    name = ACTION_NAMES[p.action].format(r=RESOURCE_NAMES.get((p.module, p.resource), p.resource.replace("_", " ")))
+    return name[0].upper() + name[1:]

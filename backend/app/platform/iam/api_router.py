@@ -37,11 +37,14 @@ class PermissionRead(BaseModel):
     module: str
     resource: str
     action: str
+    name: str = ""  # Part 35.4b: plain English (fallback); the screens show "permission.<code>" from the bundles
 
 
 @router.get("/permissions", response_model=list[PermissionRead])
 def list_permissions(current_user: User = Depends(require("iam.roles.view"))):
-    return [PermissionRead(code=p.code, module=p.module, resource=p.resource, action=p.action) for p in all_permissions()]
+    from app.platform.iam.permissions import english_name
+
+    return [PermissionRead(code=p.code, module=p.module, resource=p.resource, action=p.action, name=english_name(p)) for p in all_permissions()]
 
 
 # ---- roles ----

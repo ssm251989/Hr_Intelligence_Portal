@@ -1,0 +1,58 @@
+// Part 35: the built-in role names (backend platform/iam/roles.py _SYSTEM_ROLE_TEMPLATES) in the person's language.
+// A role a company made itself keeps its own name. Read through roleLabel() in i18n/roleNames.ts.
+export const en = {
+  "roleName.super_admin": "Super Admin",
+  "roleName.hr_admin": "HR Admin",
+  "roleName.hrbp": "HRBP",
+  "roleName.recruiter": "Recruiter",
+  "roleName.hiring_manager": "Hiring Manager",
+  "roleName.interviewer": "Interviewer",
+  "roleName.helpdesk_agent": "Helpdesk Agent",
+  "roleName.manager": "Manager",
+  "roleName.employee": "Employee",
+  "roleName.finance": "Finance",
+  "roleName.it": "IT",
+  "roleName.admin_facilities": "Admin & facilities",
+  "roleName.candidate": "Candidate",
+  "roleName.agency_recruiter": "Agency Recruiter",
+  "roleName.auditor": "Auditor",
+  "roleName.admin": "Admin",
+};
+
+export const hi: Record<keyof typeof en, string> = {
+  "roleName.super_admin": "सुपर एडमिन",
+  "roleName.hr_admin": "HR एडमिन",
+  "roleName.hrbp": "HRBP",
+  "roleName.recruiter": "रिक्रूटर",
+  "roleName.hiring_manager": "हायरिंग मैनेजर",
+  "roleName.interviewer": "इंटरव्यूअर",
+  "roleName.helpdesk_agent": "हेल्पडेस्क एजेंट",
+  "roleName.manager": "मैनेजर",
+  "roleName.employee": "कर्मचारी",
+  "roleName.finance": "फ़ाइनेंस",
+  "roleName.it": "IT",
+  "roleName.admin_facilities": "एडमिन और सुविधाएँ",
+  "roleName.candidate": "उम्मीदवार",
+  "roleName.agency_recruiter": "एजेंसी रिक्रूटर",
+  "roleName.auditor": "ऑडिटर",
+  "roleName.admin": "एडमिन",
+};
+
+export const ta: Record<keyof typeof en, string> = {
+  "roleName.super_admin": "சூப்பர் நிர்வாகி",
+  "roleName.hr_admin": "HR நிர்வாகி",
+  "roleName.hrbp": "HRBP",
+  "roleName.recruiter": "ஆட்சேர்ப்பாளர்",
+  "roleName.hiring_manager": "பணியமர்த்தும் மேலாளர்",
+  "roleName.interviewer": "நேர்காணல் செய்பவர்",
+  "roleName.helpdesk_agent": "உதவி மைய முகவர்",
+  "roleName.manager": "மேலாளர்",
+  "roleName.employee": "ஊழியர்",
+  "roleName.finance": "நிதி",
+  "roleName.it": "IT",
+  "roleName.admin_facilities": "நிர்வாகம் & வசதிகள்",
+  "roleName.candidate": "விண்ணப்பதாரர்",
+  "roleName.agency_recruiter": "ஏஜென்சி ஆட்சேர்ப்பாளர்",
+  "roleName.auditor": "தணிக்கையாளர்",
+  "roleName.admin": "நிர்வாகி",
+};
