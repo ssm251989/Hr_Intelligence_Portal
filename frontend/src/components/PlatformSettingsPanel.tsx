@@ -21,7 +21,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 
 import { extractErrorMessage, platformSettingsApi, type SettingDefinition, type SettingHistoryEntry, type SettingValueRow } from "../api/client";
-import { t as tr } from "../i18n";
+import { t as tr, tOr } from "../i18n";
 import { useBootstrap } from "../bootstrap/BootstrapContext";
 import { useMeBootstrap } from "../bootstrap/MeBootstrapContext";
 import { formatDateTime } from "../utils/datetime";
@@ -55,7 +55,7 @@ function SettingRow({
   showKey?: boolean;
 }) {
   const currentValue = row ? row.value : def.default;
-  const name = def.help || friendlyName(def.key);
+  const name = settingName(def);
   // bool values read Yes / No in the app's language (the stored value stays true / false)
   const shown = (value: unknown) => (def.type === "bool" && typeof value === "boolean" ? tr(value ? "settings.yes" : "settings.no") : valueToEditString(value));
   const [editing, setEditing] = useState(false);
@@ -120,6 +120,9 @@ function SettingRow({
   return (
     <ListItem
       divider
+      // Part 35: room for the Edit / History buttons - their Hindi / Tamil words are wider than MUI's 48px, and the long
+      // "Changes:" line ran under them
+      sx={editing ? undefined : { pr: "200px" }}
       secondaryAction={
         !editing && (
           <Stack direction="row" spacing={1}>
@@ -138,7 +141,7 @@ function SettingRow({
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
             {/* Part 16.2: the plain sentence is the name; the key only shows under "Advanced". */}
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              {def.help || friendlyName(def.key)}
+              {name}
             </Typography>
             {isDefault && <Chip label={tr("settings.default_chip")} size="small" variant="outlined" />}
             {showKey && <Typography variant="caption" fontFamily="monospace" color="text.secondary">{def.key}</Typography>}
@@ -151,7 +154,7 @@ function SettingRow({
         secondary={
           !editing && def.affects ? (
             <Typography variant="caption" color="text.secondary" component="span">
-              {tr("settings.affects", { what: def.affects })}
+              {tr("settings.affects", { what: settingAffects(def) })}
             </Typography>
           ) : editing ? (
             <Stack direction="row" spacing={1} alignItems="center" mt={1}>
@@ -202,7 +205,7 @@ function SettingRow({
                 >
                   <ListItemText
                     primary={shown(entry.value) || tr("settings.empty")}
-                    secondary={`v${entry.version} - ${entry.updated_by ?? tr("settings.unknown")} - ${entry.updated_at ? formatDateTime(entry.updated_at) : ""}${i === 0 ? ` ${tr("settings.current")}` : ""}`}
+                    secondary={`v${entry.version} - ${entry.updated_by ? whoChanged(entry.updated_by) : tr("settings.unknown")} - ${entry.updated_at ? formatDateTime(entry.updated_at) : ""}${i === 0 ? ` ${tr("settings.current")}` : ""}`}
                   />
                 </ListItem>
               ))}
@@ -214,10 +217,21 @@ function SettingRow({
   );
 }
 
-// "iam.auth.password_min_length" -> "Password min length" (only when no help text exists).
-function friendlyName(key: string): string {
-  const last = (key.split(".").pop() ?? key).replace(/_/g, " ");
-  return last.charAt(0).toUpperCase() + last.slice(1);
+// Part 35.3: the name is the help sentence in the person's language (bundle settingHelp.<key>), else the server's English;
+// a setting with no help text at all gets "Setting <key>" - never a name made from the key ("Undo hours").
+export function settingName(def: SettingDefinition): string {
+  return tOr(def.help_i18n_key, def.help || tr("settings.unnamed", { key: def.key }));
+}
+export function settingAffects(def: SettingDefinition): string {
+  return tOr(def.affects_i18n_key, def.affects ?? "");
+}
+export function settingGroup(def: SettingDefinition): string {
+  return def.group ? tOr(def.group_i18n_key, def.group) : tr("settings.group_general");
+}
+// Part 35.4: the server stores "<email> (revert to v3)" (kept English); the screen says it in the person's language
+export function whoChanged(updatedBy: string): string {
+  const m = /^(.*?)\s*\(revert to v(\d+)\)$/.exec(updatedBy);
+  return m ? `${m[1]} ${tr("settings.revert_marker", { v: m[2] })}` : updatedBy;
 }
 
 /** Part 16.3: `prefixes` limits the list to one area's settings (e.g. ["iam.auth."]); no prefixes = everything. */
@@ -262,15 +276,13 @@ export default function PlatformSettingsPanel({ prefixes, title, intro }: { pref
     const filtered = needle
       ? scoped.filter(
           (def) =>
-            (def.help ?? "").toLowerCase().includes(needle) ||
-            (def.affects ?? "").toLowerCase().includes(needle) ||
-            def.key.toLowerCase().includes(needle) ||
-            def.group.toLowerCase().includes(needle),
+            [def.help ?? "", def.affects ?? "", def.key, def.group, settingName(def), settingAffects(def), settingGroup(def)]
+              .some((text) => text.toLowerCase().includes(needle)),
         )
       : scoped;
     const byGroup = new Map<string, SettingDefinition[]>();
     for (const def of filtered) {
-      const label = def.group || tr("settings.group_general");
+      const label = settingGroup(def);
       if (!byGroup.has(label)) byGroup.set(label, []);
       byGroup.get(label)!.push(def);
     }
@@ -326,7 +338,7 @@ export default function PlatformSettingsPanel({ prefixes, title, intro }: { pref
                 </Typography>
                 <List dense disablePadding>
                   {defs.map((def) => (
-                    <SettingRow key={def.key} def={def} row={valuesByKey.get(def.key)} onSaved={() => afterSave(def.help || friendlyName(def.key))} onError={(m) => { setSaved(null); setError(m); }} showKey={showKeys} />
+                    <SettingRow key={def.key} def={def} row={valuesByKey.get(def.key)} onSaved={() => afterSave(settingName(def))} onError={(m) => { setSaved(null); setError(m); }} showKey={showKeys} />
                   ))}
                 </List>
               </Box>
