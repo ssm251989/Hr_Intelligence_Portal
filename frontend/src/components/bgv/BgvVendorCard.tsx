@@ -17,15 +17,16 @@ import { useTheme } from "@mui/material/styles";
 
 import { extractErrorMessage } from "../../api/client";
 import { bgvVendorApi, saveBlob, type BgvAssignment, type BgvVendor } from "../../api/bgvVendorApi";
-import { useT } from "../../i18n";
+import { tOr, useT } from "../../i18n";
 import { Inset } from "../offers/shared";
 import { localISO } from "../servicedesk/shared";
 
+import { dateLocale } from "../../utils/datetime";
 const OPEN = ["assigned", "in_progress", "report_received"];
 const TONE: Record<string, "default" | "info" | "warning" | "success" | "error"> = {
   assigned: "info", in_progress: "warning", report_received: "success", decided: "default", cancelled: "default",
 };
-const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
+const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" }) : "");
 
 // Part 21.4: on a candidate's BGV card -- Download all (ZIP + summary Excel) and the BGV vendor:
 // assign (secure link emailed), status, copy link, report, reassign, cancel.
@@ -134,7 +135,7 @@ export default function BgvVendorCard({ applicationId, name, canEdit }: { applic
             <Typography sx={{ fontSize: 13, fontWeight: 600, mt: 0.5 }}>{t("bv21.history")}</Typography>
             {earlier.map((a) => (
               <Stack key={a.id} direction="row" spacing={1} alignItems="center" sx={{ fontSize: 13 }}>
-                <Typography sx={{ fontSize: 13 }}>{a.agency} - {t(`bv21.st.${a.status}`)}{a.decision ? ` (${a.decision})` : ""} - {day(a.created_at)}</Typography>
+                <Typography sx={{ fontSize: 13 }}>{a.agency} - {t(`bv21.st.${a.status}`)}{a.decision ? ` (${tOr(`bgvVendorCard.decision.${a.decision}`, a.decision)})` : ""} - {day(a.created_at)}</Typography>
                 {a.report_name && <Button size="small" onClick={() => report(a)}>{t("bv21.report")}</Button>}
               </Stack>
             ))}

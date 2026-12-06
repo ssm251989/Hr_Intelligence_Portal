@@ -7,6 +7,7 @@ import Typography from "@mui/material/Typography";
 
 import { experienceApi, type HealthIssue } from "../../api/client";
 import { useT } from "../../i18n";
+import { issueText } from "../../i18n/serverText";
 
 // Fix 2026-10-05: Settings > Data & privacy > System health -- the configuration-health checks an
 // admin hid with "Ignore this" on the home page, each with "Show again".
@@ -25,7 +26,7 @@ export default function IgnoredChecksCard() {
         <Stack spacing={1}>
           {ignored.map((i) => (
             <Stack key={i.key} direction="row" spacing={1} alignItems="center" justifyContent="space-between">
-              <Typography variant="body2">{i.message}</Typography>
+              <Typography variant="body2">{issueText(i, "message")}</Typography>
               <Button size="small" variant="outlined" onClick={() => undo(i.key as string)}>{t("health.unignore")}</Button>
             </Stack>
           ))}

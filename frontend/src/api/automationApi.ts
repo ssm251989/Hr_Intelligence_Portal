@@ -63,6 +63,9 @@ export interface SystemHealthItem {
   message: string;
   checked_at: string;
   detail: Record<string, unknown>;
+  /** Part 35: the message in the person's language (i18n/pages/serverText.ts "syshealth.*") and its values */
+  i18n?: string;
+  vars?: Record<string, unknown>;
 }
 
 export interface SystemHealth {

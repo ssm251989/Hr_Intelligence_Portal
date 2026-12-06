@@ -7,7 +7,7 @@ export interface SetupValues {
   entities: { id: string; name: string }[];
   locations: { id: string; name: string; state: string | null; lat: string | null; lng: string | null }[];
   branding: { primary_color: string | null; secondary_color: string | null; logo_url: string | null };
-  mailbox: { connected: boolean; detail: string };
+  mailbox: { connected: boolean; detail: string; detail_key?: string };
   employees: { count: number };
   modules: string[];
   available_modules?: { code: string; on: boolean; offered: boolean }[]; // Part 18.5

@@ -67,6 +67,14 @@ for (const [pattern, file] of prefixes) {
   if (!prefix.includes(".")) continue;
   for (const l of LOCALES) if (![...have[l]].some((k) => k.startsWith(prefix))) missing.push({ key: pattern, locale: l, file });
 }
+// Part 35: every English line has a Hindi and a Tamil line. A dynamic key passes on its prefix alone, so without this
+// one missing translation behind t(`x.${y}`) showed English on a Hindi page (autopilot.agent_help.scheduling).
+for (const key of have.en) {
+  if (used.has(key)) continue; // already checked above
+  for (const l of LOCALES.slice(1)) {
+    if (!have[l].has(key) && !(key.endsWith("_one") && have[l].has(key.slice(0, -4)))) missing.push({ key, locale: l, file: "English bundle" });
+  }
+}
 
 if (process.argv.includes("--json")) {
   console.log(JSON.stringify(missing, null, 1));

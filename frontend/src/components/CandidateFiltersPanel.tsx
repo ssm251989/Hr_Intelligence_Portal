@@ -61,7 +61,7 @@ export default function CandidateFiltersPanel({
   // show its own 4 named states ("Shortlist Status": Under Review/Shortlisted/On Hold/Not
   // Shortlisted) via `filters.status` instead of the full raw APPLICATION_STATUSES list.
   // Every other caller leaves this unset and gets the original "Status" dropdown.
-  statusLabel = "Status",
+  statusLabel,
   statusOptions,
   hide,
   savedKey,
@@ -92,13 +92,13 @@ export default function CandidateFiltersPanel({
       {!hide?.includes("jobRoleId") && (
       <TextField
         select
-        label="Job"
+        label={t("candidateFilters.job")}
         size="small"
         value={filters.jobRoleId}
         onChange={(e) => set("jobRoleId", e.target.value)}
         sx={{ minWidth: 160 }}
       >
-        <MenuItem value="">All jobs</MenuItem>
+        <MenuItem value="">{t("candidateFilters.all_jobs")}</MenuItem>
         {jobs.map((job) => (
           <MenuItem key={job.id} value={job.id}>
             {job.title}
@@ -110,13 +110,13 @@ export default function CandidateFiltersPanel({
       {!hide?.includes("status") && (
       <TextField
         select
-        label={statusLabel}
+        label={statusLabel ?? t("candidateFilters.status")}
         size="small"
         value={filters.status}
         onChange={(e) => set("status", e.target.value)}
         sx={{ minWidth: 150 }}
       >
-        <MenuItem value="">All statuses</MenuItem>
+        <MenuItem value="">{t("candidateFilters.all_statuses")}</MenuItem>
         {/* Part 17.2: a funnel-stage link sets several statuses at once ("a,b,c"). */}
         {filters.status.includes(",") && (
           <MenuItem value={filters.status}>{filters.status.split(",").map(applicationStatusLabel).join(" / ")}</MenuItem>
@@ -133,13 +133,13 @@ export default function CandidateFiltersPanel({
 
       <TextField
         select
-        label="Source"
+        label={t("candidateFilters.source")}
         size="small"
         value={filters.source}
         onChange={(e) => set("source", e.target.value)}
         sx={{ minWidth: 140 }}
       >
-        <MenuItem value="">All sources</MenuItem>
+        <MenuItem value="">{t("candidateFilters.all_sources")}</MenuItem>
         {CANDIDATE_SOURCES.map((source) => (
           <MenuItem key={source} value={source}>
             {candidateSourceLabel(source)}
@@ -148,17 +148,17 @@ export default function CandidateFiltersPanel({
       </TextField>
 
       <TextField
-        label="Location"
+        label={t("candidateFilters.location")}
         size="small"
         value={filters.location}
         onChange={(e) => set("location", e.target.value)}
-        placeholder="e.g. Chennai"
+        placeholder={t("candidateFilters.location_hint")}
         sx={{ minWidth: 130 }}
       />
 
       <Stack direction="row" spacing={0.5} alignItems="center">
         <TextField
-          label="Exp min"
+          label={t("candidateFilters.exp_min")}
           type="number"
           size="small"
           value={filters.experienceMin}
@@ -167,7 +167,7 @@ export default function CandidateFiltersPanel({
           sx={{ width: 90 }}
         />
         <TextField
-          label="Exp max"
+          label={t("candidateFilters.exp_max")}
           type="number"
           size="small"
           value={filters.experienceMax}
@@ -179,7 +179,7 @@ export default function CandidateFiltersPanel({
 
       <Stack direction="row" spacing={0.5} alignItems="center">
         <TextField
-          label="Applied from"
+          label={t("candidateFilters.applied_from")}
           type="date"
           size="small"
           value={filters.appliedAfter}
@@ -188,7 +188,7 @@ export default function CandidateFiltersPanel({
           sx={{ width: 160 }}
         />
         <TextField
-          label="Applied to"
+          label={t("candidateFilters.applied_to")}
           type="date"
           size="small"
           value={filters.appliedBefore}
@@ -238,7 +238,7 @@ export default function CandidateFiltersPanel({
         onClick={() => onChange(EMPTY_CANDIDATE_FILTERS)}
         disabled={activeCount === 0}
       >
-        Reset{activeCount > 0 ? ` (${activeCount})` : ""}
+        {t("candidateFilters.reset")}{activeCount > 0 ? ` (${activeCount})` : ""}
       </Button>
     </Stack>
   );

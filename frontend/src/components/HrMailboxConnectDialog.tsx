@@ -14,6 +14,7 @@ import Typography from "@mui/material/Typography";
 
 import { extractErrorMessage, hrInboxApi } from "../api/client";
 import type { HrIntegrationRead, HrMailboxValidateRequest } from "../api/types";
+import { t as tr } from "../i18n";
 
 // Collects the SMTP+IMAP field set (backend app/schemas/hr_integration.py
 // HrIntegrationUpdate/HrMailboxValidateRequest) and validates it for real -- a test email
@@ -78,7 +79,7 @@ export default function HrMailboxConnectDialog({
 
   const handleSubmit = async () => {
     if (missingRequiredField) {
-      setError(`Fill in every required field above${hasExistingPassword ? "" : ", including a password"} before connecting.`);
+      setError(hasExistingPassword ? tr("hrMailboxDialog.fill_required") : tr("hrMailboxDialog.fill_required_pw"));
       return;
     }
     setSubmitting(true);
@@ -103,23 +104,23 @@ export default function HrMailboxConnectDialog({
     }
 
     try {
-      setSubmitStage("Sending a test email...");
+      setSubmitStage(tr("hrMailboxDialog.stage_sending"));
       const result = await hrInboxApi.validateSettings(fields);
 
       if (!result.smtp_ok || !result.imap_ok) {
         const failures = [
-          !result.smtp_ok && `Test email: ${result.smtp_error || "failed"}`,
-          !result.imap_ok && `IMAP connection: ${result.imap_error || "failed"}`,
+          !result.smtp_ok && tr("hrMailboxDialog.smtp_failed", { error: result.smtp_error || tr("hrMailboxDialog.failed") }),
+          !result.imap_ok && tr("hrMailboxDialog.imap_failed", { error: result.imap_error || tr("hrMailboxDialog.failed") }),
         ].filter(Boolean);
         setError(failures.join(" — "));
         return;
       }
 
-      setSubmitStage("Saving...");
+      setSubmitStage(tr("hrMailboxDialog.stage_saving"));
       const saved = await hrInboxApi.updateSettings(fields);
       onConnected(saved);
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to validate the HR mailbox settings"));
+      setError(extractErrorMessage(err, tr("hrMailboxDialog.validate_failed")));
     } finally {
       setSubmitting(false);
       setSubmitStage(null);
@@ -128,74 +129,70 @@ export default function HrMailboxConnectDialog({
 
   return (
     <Dialog open={open} onClose={submitting ? undefined : onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{mode === "edit" ? "Edit HR Mailbox" : "Connect HR Mailbox"}</DialogTitle>
+      <DialogTitle>{mode === "edit" ? tr("hrMailboxDialog.title_edit") : tr("hrMailboxDialog.title_connect")}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary" mb={2}>
-          Plain SMTP/IMAP credentials for the single shared, org-level mailbox every automated HR email sends from
-          and the incoming-mail poll reads from -- works with any provider (Gmail, Outlook, Yahoo, etc.).
-          {mode === "edit" ? " Saving" : " Connecting"} sends a real test email to the From address (or username,
-          if no From address is set) and checks the IMAP login before anything is saved -- a failed check leaves
-          the previously-saved config (including an existing password) untouched.
+          {mode === "edit" ? tr("hrMailboxDialog.intro_edit") : tr("hrMailboxDialog.intro_connect")}
         </Typography>
 
         <Stack spacing={2}>
-          <Typography variant="subtitle2">Outgoing mail (SMTP)</Typography>
+          <Typography variant="subtitle2">{tr("hrMailboxDialog.outgoing")}</Typography>
           <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
             <TextField
-              label="SMTP host" size="small" value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)}
+              label={tr("hrMailboxDialog.smtp_host")} size="small" value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)}
               sx={{ minWidth: 220, flexGrow: 1 }} required
             />
             <TextField
-              label="SMTP port" size="small" type="number" value={smtpPort}
+              label={tr("hrMailboxDialog.smtp_port")} size="small" type="number" value={smtpPort}
               onChange={(e) => setSmtpPort(e.target.value)} sx={{ minWidth: 120 }} required
             />
             <FormControlLabel
               control={<Checkbox checked={useTls} onChange={(e) => setUseTls(e.target.checked)} />}
-              label="Use TLS"
+              label={tr("hrMailboxDialog.use_tls")}
             />
           </Stack>
           <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
             <TextField
-              label="Username" size="small" value={smtpUsername} onChange={(e) => setSmtpUsername(e.target.value)}
+              label={tr("hrMailboxDialog.username")} size="small" value={smtpUsername} onChange={(e) => setSmtpUsername(e.target.value)}
               sx={{ minWidth: 220, flexGrow: 1 }} required
             />
             <TextField
-              label="Password" size="small" type="password" value={smtpPassword}
-              placeholder={hasExistingPassword ? "Leave blank to keep the current password" : ""}
+              label={tr("hrMailboxDialog.password")} size="small" type="password" value={smtpPassword}
+              placeholder={hasExistingPassword ? tr("hrMailboxDialog.password_keep") : ""}
               onChange={(e) => setSmtpPassword(e.target.value)} sx={{ minWidth: 220, flexGrow: 1 }}
               required={!hasExistingPassword}
             />
           </Stack>
           <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
             <TextField
-              label="From address" size="small" value={fromAddress} onChange={(e) => setFromAddress(e.target.value)}
+              label={tr("hrMailboxDialog.from_address")} size="small" value={fromAddress} onChange={(e) => setFromAddress(e.target.value)}
               sx={{ minWidth: 220, flexGrow: 1 }}
             />
             <TextField
-              label="HR module email (Reply-To / BCC)" size="small" value={hrModuleEmail}
+              label={tr("hrMailboxDialog.hr_email")} size="small" value={hrModuleEmail}
               onChange={(e) => setHrModuleEmail(e.target.value)} sx={{ minWidth: 260, flexGrow: 1 }}
-              helperText="Optional -- added as Reply-To and BCC on every outgoing HR email when set."
+              helperText={tr("hrMailboxDialog.hr_email_hint")}
             />
           </Stack>
 
           <Divider />
 
-          <Typography variant="subtitle2">Incoming mail (IMAP) -- checked every 30 minutes</Typography>
+          <Typography variant="subtitle2">{tr("hrMailboxDialog.incoming")}</Typography>
           <Typography variant="body2" color="text.secondary">
-            Reuses the same username/password above -- it's the same mailbox account.
+            {tr("hrMailboxDialog.incoming_hint")}
           </Typography>
           <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
             <TextField
-              label="IMAP host" size="small" value={imapHost} onChange={(e) => setImapHost(e.target.value)}
+              label={tr("hrMailboxDialog.imap_host")} size="small" value={imapHost} onChange={(e) => setImapHost(e.target.value)}
               sx={{ minWidth: 220, flexGrow: 1 }} required
             />
             <TextField
-              label="IMAP port" size="small" type="number" value={imapPort}
+              label={tr("hrMailboxDialog.imap_port")} size="small" type="number" value={imapPort}
               onChange={(e) => setImapPort(e.target.value)} sx={{ minWidth: 120 }} required
             />
             <FormControlLabel
               control={<Checkbox checked={useSsl} onChange={(e) => setUseSsl(e.target.checked)} />}
-              label="Use SSL"
+              label={tr("hrMailboxDialog.use_ssl")}
             />
           </Stack>
 
@@ -204,10 +201,10 @@ export default function HrMailboxConnectDialog({
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={submitting}>
-          Cancel
+          {tr("action.cancel")}
         </Button>
         <Button variant="contained" onClick={handleSubmit} disabled={submitting}>
-          {submitting ? submitStage || "Working..." : mode === "edit" ? "Save & Verify" : "Connect"}
+          {submitting ? submitStage || tr("hrMailboxDialog.working") : mode === "edit" ? tr("hrMailboxDialog.save_verify") : tr("hrMailboxDialog.connect")}
         </Button>
       </DialogActions>
     </Dialog>

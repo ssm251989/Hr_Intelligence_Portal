@@ -134,9 +134,10 @@ function Sparkline({
 }
 
 function ApproximateBadge() {
+  const t = useT();
   return (
     <Tooltip
-      title="Approximate for past months: this status isn't tracked historically, so it's based on jobs that already existed by that month, using their current status."
+      title={t("statCard.approx")}
       arrow
     >
       <InfoOutlinedIcon sx={{ fontSize: 12, color: "text.disabled" }} />
@@ -177,7 +178,7 @@ function TrendIndicator({
     return (
       <Stack direction="row" spacing={0.4} alignItems="center">
         <Typography variant="caption" color="text.secondary">
-          — vs {compareLabel}
+          — {t("jobs.stats.vs_month", { month: compareLabel })}
         </Typography>
         {isApproximate && <ApproximateBadge />}
       </Stack>
@@ -202,7 +203,7 @@ function TrendIndicator({
           {pctLabel}
         </Typography>
         <Typography variant="caption" color="text.secondary">
-          vs {compareLabel}
+          {t("jobs.stats.vs_month", { month: compareLabel })}
         </Typography>
         {isApproximate && <ApproximateBadge />}
       </Stack>
@@ -219,7 +220,7 @@ function TrendIndicator({
       </Stack>
       <Stack direction="row" spacing={0.4} alignItems="center">
         <Typography variant="caption" color="text.secondary">
-          vs {compareLabel}
+          {t("jobs.stats.vs_month", { month: compareLabel })}
         </Typography>
         {isApproximate && <ApproximateBadge />}
       </Stack>

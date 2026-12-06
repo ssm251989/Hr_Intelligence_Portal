@@ -13,10 +13,12 @@ import { Link as RouterLink } from "react-router-dom";
 import { experienceApi, reportsApi, type InboxItem } from "../../api/client";
 import { homeApi, type FeedbackDue, type GoalRow, type HomeAlert, type MyAsset, type MyTicket, type Office, type TeamMember } from "../../api/homeApi";
 import type { CandidatesDashboardStatsResponse, InterviewsDashboardStatsResponse, JobsDashboardStatsResponse } from "../../api/types";
-import { useT } from "../../i18n";
+import { tOr, useT } from "../../i18n";
+import { serverText, todoSubtitle } from "../../i18n/serverText";
 import { EmptyState, Emoji, StatTile, StatusChip, UserAvatar } from "../../ui-kit";
 import AdminHomeChecklist from "../AdminHomeChecklist";
 
+import { dateLocale } from "../../utils/datetime";
 // Part 15.5: the boxes on the role-based home pages. Each widget loads its own data so one
 // slow or forbidden source never blanks the whole page.
 
@@ -122,6 +124,11 @@ export function HiringFlowWidget({ editing }: { editing?: boolean }) {
   );
 }
 
+/** Part 35: a letter's template code ("experience_letter") as its name in the user's language. */
+function letterName(templateKey: string): string {
+  return tOr(`homeWidgets.letter.${templateKey.replace(/[.]/g, "_")}`, templateKey.replace(/[._]/g, " "));
+}
+
 const KIND_EMOJI: Record<string, string> = { approval: "writing_hand", ai_suggestion: "robot", review: "memo", clearance: "door" };
 
 function dueChip(dueAt: string | null, t: ReturnType<typeof useT>) {
@@ -129,8 +136,8 @@ function dueChip(dueAt: string | null, t: ReturnType<typeof useT>) {
   const ms = new Date(dueAt).getTime() - Date.now();
   if (ms < 0) return <StatusChip status="overdue" label={t("home.todo.late")} />;
   const hours = Math.round(ms / 3_600_000);
-  if (hours < 24) return <StatusChip status="due_soon" label={t("home.todo.due_in", { when: hours <= 1 ? "1h" : `${hours}h` })} />;
-  return <StatusChip tone="sky" emoji="calendar" label={new Date(dueAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })} />;
+  if (hours < 24) return <StatusChip status="due_soon" label={t("home.todo.due_in", { when: t("homeWidgets.hours_short", { count: Math.max(1, hours) }) })} />;
+  return <StatusChip tone="sky" emoji="calendar" label={new Date(dueAt).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })} />;
 }
 
 export function TodoWidget({ editing }: { editing?: boolean }) {
@@ -145,8 +152,8 @@ export function TodoWidget({ editing }: { editing?: boolean }) {
       ) : (
         <Stack spacing={1}>
           {sorted.slice(0, 6).map((i) => (
-            <Row key={`${i.kind}-${i.id}`} emoji={KIND_EMOJI[i.kind] ?? "clipboard"} title={i.title} to={i.path || "/approvals"}
-              sub={i.subtitle ? i.subtitle.replace(/_/g, " ") : undefined} right={dueChip(i.due_at, t)} />
+            <Row key={`${i.kind}-${i.id}`} emoji={KIND_EMOJI[i.kind] ?? "clipboard"} title={serverText(i.title_i18n, null, i.title, i.title_vars)} to={i.path || "/approvals"}
+              sub={i.subtitle ? todoSubtitle(i.subtitle) : undefined} right={dueChip(i.due_at, t)} />
           ))}
         </Stack>
       )}
@@ -258,7 +265,7 @@ export function FeedbackWidget({ editing }: { editing?: boolean }) {
         <Stack spacing={1}>
           {data.items.map((i) => (
             <Row key={i.id} emoji={i.past ? "writing_hand" : "calendar"} title={i.candidate ?? "—"}
-              sub={new Date(i.scheduled_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+              sub={new Date(i.scheduled_at).toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" })}
               right={i.past ? (
                 <Button size="small" variant="contained" component={RouterLink} to="/interviews/my">{t("home.feedback.give")}</Button>
               ) : i.meeting_link ? (
@@ -351,11 +358,11 @@ export function LettersWidget({ editing }: { editing?: boolean }) {
         <Stack spacing={1}>
           {data.map((l) => (
             <Box key={l.id}>
-              <Row emoji="page" title={l.template_key.replace(/[._]/g, " ")}
+              <Row emoji="page" title={letterName(l.template_key)}
                 right={<Button size="small" onClick={() => setOpen(open === l.id ? null : l.id)}>{t("home.letters.open")}</Button>} />
               {open === l.id && (
                 // Sandboxed (no scripts, no same-origin): the letter's HTML never runs inside the app.
-                <Box component="iframe" title={l.template_key} sandbox="" srcDoc={l.html}
+                <Box component="iframe" title={letterName(l.template_key)} sandbox="" srcDoc={l.html}
                   sx={{ mt: 1, width: "100%", height: 320, border: 1, borderColor: "divider", borderRadius: "12px", bgcolor: "common.white" }} />
               )}
             </Box>

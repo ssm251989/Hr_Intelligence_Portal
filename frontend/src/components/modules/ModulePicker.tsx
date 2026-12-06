@@ -21,6 +21,7 @@ import { useMeBootstrap } from "../../bootstrap/MeBootstrapContext";
 import { useT } from "../../i18n";
 import { celebrate, Emoji } from "../../ui-kit";
 
+import { dateLocale } from "../../utils/datetime";
 // Part 19.1 / 19.2: "Choose what you use" -- one card per module with what you get and an
 // on/off switch (Setup checklist and Settings > Company > Modules). Switching ON waits for an
 // activation code that CTD Techs receives by email; switching OFF is immediate. Dependencies
@@ -185,7 +186,7 @@ export default function ModulePicker({ variant = "settings", onChange }: { varia
 
       {req && (req.status === "pending" || reqExpired) && (() => {
         const sent = req.delivery === "sent";
-        const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+        const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(dateLocale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
         const waitMin = req.resend_available_at ? Math.max(1, Math.ceil((new Date(req.resend_available_at).getTime() - Date.now()) / 60000)) : 0;
         const support = [req.support.phone && t("mod19.support_phone", { phone: req.support.phone }), req.support.email && t("mod19.support_email", { email: req.support.email })]
           .filter(Boolean).join(" ");
@@ -212,7 +213,7 @@ export default function ModulePicker({ variant = "settings", onChange }: { varia
               </Stack>
               <Typography variant="body2" sx={{ color: f.muted }}>
                 {t("mod19.waiting_for", { names: names(req.modules) })}
-                {!reqExpired && ` · ${t("mod19.valid_until", { date: new Date(req.expires_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) })}`}
+                {!reqExpired && ` · ${t("mod19.valid_until", { date: new Date(req.expires_at).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" }) })}`}
                 {sent && req.sent_at && ` · ${req.resend_count ? t("mod19.sent_on_resent", { when: when(req.sent_at), count: req.resend_count }) : t("mod19.sent_on", { when: when(req.sent_at) })}`}
               </Typography>
               {canManage && !reqExpired && (

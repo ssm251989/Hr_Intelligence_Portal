@@ -10,6 +10,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 
 import { extractErrorMessage, mfaApi } from "../api/client";
+import { useT } from "../i18n";
 
 // Part 5A section 1's self-service 2FA enrollment: start -> shows the secret as text (no
 // QR image library added just for this -- a manual-entry code works the same in every
@@ -17,6 +18,7 @@ import { extractErrorMessage, mfaApi } from "../api/client";
 // shown once. Scoped down from the spec's own fuller "2FA required for everyone" flow --
 // see docs/build_log.md's own Part 5 note on why enforcement stays off by default.
 export default function MfaSettingsCard() {
+  const t = useT();
   const [step, setStep] = useState<"idle" | "started" | "confirmed">("idle");
   const [secret, setSecret] = useState("");
   const [provisioningUri, setProvisioningUri] = useState("");
@@ -34,7 +36,7 @@ export default function MfaSettingsCard() {
       setProvisioningUri(provisioning_uri);
       setStep("started");
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to start enrollment"));
+      setError(extractErrorMessage(err, t("mfaCard.start_failed")));
     } finally {
       setLoading(false);
     }
@@ -48,7 +50,7 @@ export default function MfaSettingsCard() {
       setRecoveryCodes(recovery_codes);
       setStep("confirmed");
     } catch (err) {
-      setError(extractErrorMessage(err, "Incorrect code"));
+      setError(extractErrorMessage(err, t("mfaCard.wrong_code")));
     } finally {
       setLoading(false);
     }
@@ -58,10 +60,10 @@ export default function MfaSettingsCard() {
     <Card variant="outlined" sx={{ maxWidth: 480 }}>
       <CardContent>
         <Typography variant="h6" gutterBottom>
-          Two-Factor Authentication
+          {t("mfaCard.title")}
         </Typography>
         <Typography variant="body2" color="text.secondary" mb={2}>
-          Add an authenticator app (TOTP) as a second sign-in step for your own account.
+          {t("mfaCard.intro")}
         </Typography>
 
         {error && (
@@ -72,7 +74,7 @@ export default function MfaSettingsCard() {
 
         {step === "idle" && (
           <Button variant="contained" onClick={handleStart} disabled={loading}>
-            {loading ? "Starting..." : "Enable 2FA"}
+            {loading ? t("mfaCard.starting") : t("mfaCard.enable")}
           </Button>
         )}
 
@@ -80,29 +82,28 @@ export default function MfaSettingsCard() {
           <Stack spacing={2}>
             <Box>
               <Typography variant="body2" fontWeight={600}>
-                Manual entry code
+                {t("mfaCard.manual_code")}
               </Typography>
               <Typography variant="body2" fontFamily="monospace" sx={{ wordBreak: "break-all" }}>
                 {secret}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                Add this to your authenticator app (Google Authenticator, Authy, ...), or
-                open: {provisioningUri}
+                {t("mfaCard.manual_hint", { uri: provisioningUri })}
               </Typography>
             </Box>
-            <TextField size="small" label="6-digit code" value={code} onChange={(e) => setCode(e.target.value)} />
+            <TextField size="small" label={t("mfaCard.code")} value={code} onChange={(e) => setCode(e.target.value)} />
             <Button variant="contained" onClick={handleConfirm} disabled={loading || code.length < 6} sx={{ alignSelf: "flex-start" }}>
-              {loading ? "Confirming..." : "Confirm"}
+              {loading ? t("mfaCard.confirming") : t("mfaCard.confirm")}
             </Button>
           </Stack>
         )}
 
         {step === "confirmed" && (
           <Stack spacing={2}>
-            <Alert severity="success">Two-factor authentication is enabled.</Alert>
+            <Alert severity="success">{t("mfaCard.enabled")}</Alert>
             <Box>
               <Typography variant="body2" fontWeight={600} mb={1}>
-                Recovery codes (save these -- shown only once)
+                {t("mfaCard.recovery")}
               </Typography>
               <Stack direction="row" flexWrap="wrap" gap={1}>
                 {recoveryCodes.map((c) => (

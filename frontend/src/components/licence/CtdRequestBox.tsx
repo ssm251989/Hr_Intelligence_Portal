@@ -11,6 +11,7 @@ import { useTheme } from "@mui/material/styles";
 
 import { useT } from "../../i18n";
 
+import { dateLocale } from "../../utils/datetime";
 export default function CtdRequestBox({ requestText, mailto, approver, busy, locked, onCode }: {
   requestText?: string | null; mailto?: string | null; approver?: string | null; busy?: boolean; locked?: string | null;
   onCode: (code: string) => void;
@@ -51,7 +52,7 @@ export default function CtdRequestBox({ requestText, mailto, approver, busy, loc
       <Stack component="form" spacing={1} onSubmit={(e) => { e.preventDefault(); if (looksRight) onCode(clean); }}>
         <TextField label={t("lic.code_label")} placeholder="CTD1...." value={code} onChange={(e) => setCode(e.target.value)} multiline minRows={2} maxRows={6}
           autoComplete="off" disabled={Boolean(locked)} sx={{ bgcolor: f.surface }} inputProps={{ "aria-label": t("lic.code_label"), style: { fontFamily: "monospace", fontSize: 13 } }}
-          helperText={locked ? t("lic.locked_until", { time: new Date(locked).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) })
+          helperText={locked ? t("lic.locked_until", { time: new Date(locked).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" }) })
             : code && !looksRight ? t("lic.code_hint") : " "} />
         <Button type="submit" variant="contained" disabled={busy || !looksRight || Boolean(locked)} sx={{ alignSelf: "flex-start" }}>{t("lic.enter_code")}</Button>
       </Stack>

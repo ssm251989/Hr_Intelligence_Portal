@@ -45,7 +45,8 @@ import ModuleTour from "../components/ModuleTour";
 import RecentActivityFeed from "../components/RecentActivityFeed";
 import { moduleKeyForPath, REGISTRY_MODULE_PAGES } from "../api/modulesApi";
 import ModuleNotActiveCard from "../components/modules/ModuleNotActiveCard";
-import { LOCALES, useI18n, useT } from "../i18n";
+import { LOCALES, tOr, useI18n, useT } from "../i18n";
+import { roleLabel } from "../i18n/roleNames";
 import { useThemeMode } from "../theme/ThemeModeContext";
 import Emoji from "../ui-kit/Emoji";
 import {
@@ -94,10 +95,7 @@ function useShellNav(): ShellItem[] {
   return useMemo(() => {
     const nav: NavEntry[] = data?.nav?.length ? data.nav : FALLBACK_NAV;
     // t() already layers the company's renames (bootstrap.custom_labels) over en/hi/ta.
-    const label = (key: string) => {
-      const text = t(key);
-      return text === key ? key.replace(/^nav\./, "").replace(/_/g, " ") : text;
-    };
+    const label = (key: string) => tOr(key, key.replace(/^nav\./, "").replace(/_/g, " "));
     return nav.map((n) => ({
       label: label(n.label_key),
       path: n.path,
@@ -187,7 +185,7 @@ function Sidebar({ items, expanded, onToggle, onNavigate }: { items: ShellItem[]
         )}
       </Stack>
 
-      <Box component="nav" aria-label="Main" sx={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", display: "flex", flexDirection: "column", gap: 0.25 }}>
+      <Box component="nav" aria-label={tr("appShell.main_nav")} data-tour="main-nav" sx={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", display: "flex", flexDirection: "column", gap: 0.25 }}>
         {NAV_GROUP_ORDER.map((group) => {
           const groupItems = items.filter((i) => i.group === group);
           if (!groupItems.length) return null;
@@ -359,7 +357,7 @@ function ProfileMenu({ onLogout }: { onLogout: () => void }) {
         <Box sx={{ px: 2, py: 1.25, minWidth: 220 }}>
           <Typography sx={{ fontWeight: 700 }} noWrap>{name}</Typography>
           <Typography variant="caption" component="div" noWrap>{user.email}</Typography>
-          <Chip size="small" color="primary" label={user.role} sx={{ mt: 0.75, textTransform: "capitalize" }} />
+          <Chip size="small" color="primary" label={roleLabel(user.role)} sx={{ mt: 0.75, textTransform: "capitalize" }} />
         </Box>
         <Divider sx={{ my: 0.5 }} />
         <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 2, pt: 0.5, pb: 0.25, color: t.muted }}>

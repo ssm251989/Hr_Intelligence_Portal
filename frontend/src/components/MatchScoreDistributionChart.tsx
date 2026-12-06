@@ -3,6 +3,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
 import type { LabeledCount } from "../api/types";
+import { useT } from "../i18n";
 import { useFresh } from "./candidates/stages";
 
 // Fixed bucket order + colour-by-band from the theme (strongest matches in the "good"
@@ -10,6 +11,7 @@ import { useFresh } from "./candidates/stages";
 // buckets, even at 0, so the axis never reflows as real scores come in. Each row also
 // prints its count and share, so the colour is never the only signal.
 export default function MatchScoreDistributionChart({ rows }: { rows: LabeledCount[] }) {
+  const t = useT();
   const f = useFresh();
   const BUCKET_COLORS: Record<string, string> = {
     "90-100": f.ok,
@@ -24,7 +26,7 @@ export default function MatchScoreDistributionChart({ rows }: { rows: LabeledCou
   if (total === 0) {
     return (
       <Typography color="text.secondary" variant="body2">
-        No screened applications yet.
+        {t("scoreChart.empty")}
       </Typography>
     );
   }

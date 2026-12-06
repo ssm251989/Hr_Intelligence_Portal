@@ -17,7 +17,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 
 import { extractErrorMessage, serviceDeskApi, type AssetRow, type SeparationSummary, type TicketRow } from "../api/client";
-import { t as tr } from "../i18n";
+import { t as tr, tOr } from "../i18n";
 import ListToolbar, { type ListColumn, type ListViewState } from "./ListToolbar";
 
 // Part 11 (docs/HRMS_COMPLETE_SPEC.txt): helpdesk queue with SLA state, asset register,
@@ -25,10 +25,12 @@ import ListToolbar, { type ListColumn, type ListViewState } from "./ListToolbar"
 // allocation dialogs and the clearance board have complete backend APIs but no screens
 // yet (see docs/build_log.md Part 11).
 
-const TICKET_COLUMNS: ListColumn[] = [
-  { key: "number", label: "Ticket" }, { key: "subject", label: "Subject" }, { key: "category_code", label: "Category" },
-  { key: "priority", label: "Priority" }, { key: "status", label: "Status" }, { key: "sla", label: tr("helpdesk.response_time") },
+// labels are read when the list draws, so a language change shows straight away
+const ticketColumns = (): ListColumn[] => [
+  { key: "number", label: tr("serviceDeskPanel.col.ticket") }, { key: "subject", label: tr("serviceDeskPanel.col.subject") }, { key: "category_code", label: tr("serviceDeskPanel.col.category") },
+  { key: "priority", label: tr("serviceDeskPanel.col.priority") }, { key: "status", label: tr("serviceDeskPanel.col.status") }, { key: "sla", label: tr("helpdesk.response_time") },
 ];
+const words = (prefix: string, code: string) => tOr(`${prefix}.${code}`, code.replace(/_/g, " "));
 
 function SlaChip({ t }: { t: TicketRow }) {
   if (!t.sla?.has_sla) return null;
@@ -44,10 +46,11 @@ function TicketsTab() {
   const [rows, setRows] = useState<TicketRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const TICKET_COLUMNS = ticketColumns();
   const [view, setView] = useState<ListViewState>({ columns: TICKET_COLUMNS.map((c) => c.key), filters: {} });
   const load = () => {
     setLoading(true);
-    serviceDeskApi.tickets().then((r) => setRows(r.items)).catch((err) => setError(extractErrorMessage(err, "Failed to load tickets"))).finally(() => setLoading(false));
+    serviceDeskApi.tickets().then((r) => setRows(r.items)).catch((err) => setError(extractErrorMessage(err, tr("serviceDeskPanel.load_failed")))).finally(() => setLoading(false));
   };
   useEffect(load, []);
   if (error) return <Alert severity="error">{error}</Alert>;
@@ -71,9 +74,11 @@ function TicketsTab() {
                     {c.key === "sla" ? <SlaChip t={t} /> : c.key === "subject" ? (
                       <Stack direction="row" spacing={1} alignItems="center">
                         <span>{t.subject}</span>
-                        {t.confidential && <Chip size="small" label="Confidential" />}
+                        {t.confidential && <Chip size="small" label={tr("serviceDeskPanel.confidential")} />}
                       </Stack>
-                    ) : String((t as unknown as Record<string, unknown>)[c.key] ?? "")}
+                    ) : c.key === "priority" ? words("helpdesk.priority", t.priority)
+                      : c.key === "status" ? words("serviceDeskPanel.ticket_status", t.status)
+                      : String((t as unknown as Record<string, unknown>)[c.key] ?? "")}
                   </TableCell>
                 ))}
               </TableRow>
@@ -90,13 +95,13 @@ function AssetsTab() {
   useEffect(() => {
     serviceDeskApi.assets().then((r) => setRows(r.items)).catch(() => undefined);
   }, []);
-  if (rows.length === 0) return <Typography color="text.secondary">No assets registered. Add asset categories under Masters, then register assets.</Typography>;
+  if (rows.length === 0) return <Typography color="text.secondary">{tr("serviceDeskPanel.no_assets")}</Typography>;
   return (
     <List dense>
       {rows.map((a) => (
         <ListItem key={a.id}>
-          <ListItemText primary={`${a.asset_tag} · ${a.name}`} secondary={`${a.category_code}${a.book_value != null ? ` · book value ${a.book_value}` : ""}`} />
-          <Chip size="small" label={a.status.replace("_", " ")} color={a.status === "allocated" ? "primary" : "default"} />
+          <ListItemText primary={`${a.asset_tag} · ${a.name}`} secondary={`${a.category_code}${a.book_value != null ? ` · ${tr("serviceDeskPanel.book_value", { value: a.book_value })}` : ""}`} />
+          <Chip size="small" label={words("assets.status", a.status)} color={a.status === "allocated" ? "primary" : "default"} />
         </ListItem>
       ))}
     </List>
@@ -108,13 +113,14 @@ function SeparationsTab() {
   useEffect(() => {
     serviceDeskApi.separations().then(setRows).catch(() => undefined);
   }, []);
-  if (rows.length === 0) return <Typography color="text.secondary">No separations in progress.</Typography>;
+  if (rows.length === 0) return <Typography color="text.secondary">{tr("serviceDeskPanel.no_separations")}</Typography>;
   return (
     <List dense>
       {rows.map((s) => (
         <ListItem key={s.separation_id}>
-          <ListItemText primary={`${s.type} · ${s.status}`} secondary={`LWD ${s.last_working_day ?? "not approved"} · ${s.clearance_pending} clearance item(s) pending`} />
-          {s.assets_pending > 0 && <Chip size="small" color="warning" label={`${s.assets_pending} asset(s) to recover`} />}
+          <ListItemText primary={`${words("serviceDeskPanel.sep_type", s.type)} · ${words("serviceDeskPanel.sep_status", s.status)}`}
+            secondary={tr("serviceDeskPanel.sep_line", { date: s.last_working_day ?? tr("serviceDeskPanel.not_approved"), n: s.clearance_pending })} />
+          {s.assets_pending > 0 && <Chip size="small" color="warning" label={tr("serviceDeskPanel.assets_to_recover", { count: s.assets_pending })} />}
         </ListItem>
       ))}
     </List>
@@ -126,11 +132,11 @@ export default function ServiceDeskPanel() {
   return (
     <Card sx={{ mt: 3 }}>
       <CardContent>
-        <Typography variant="h6" gutterBottom>Helpdesk, assets & exits</Typography>
+        <Typography variant="h6" gutterBottom>{tr("serviceDeskPanel.title")}</Typography>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
-          <Tab label="Tickets" />
-          <Tab label="Assets" />
-          <Tab label="Separations" />
+          <Tab label={tr("serviceDeskPanel.tab_tickets")} />
+          <Tab label={tr("serviceDeskPanel.tab_assets")} />
+          <Tab label={tr("serviceDeskPanel.tab_separations")} />
         </Tabs>
         {tab === 0 && <TicketsTab />}
         {tab === 1 && <AssetsTab />}

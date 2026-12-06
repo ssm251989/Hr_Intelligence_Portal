@@ -112,6 +112,7 @@ describe("PlatformSettingsPanel", () => {
     await waitFor(() => expect(values).toHaveBeenCalledTimes(2)); // the panel reloaded its values after the revert
     await new Promise((r) => setTimeout(r, 80));
     expect(screen.queryByRole("dialog")).not.toBeNull(); // ...and the history is still open
-    expect(await screen.findByText(/\(revert to v1\)/)).toBeTruthy();
+    // Part 35.4: the stored "(revert to v1)" marker is shown in the person's language
+    expect(await screen.findByText(/\(went back to v1\)/)).toBeTruthy();
   });
 });

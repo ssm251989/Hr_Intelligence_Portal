@@ -16,7 +16,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 
 import { apiUrl, extractErrorMessage, http, mediaApi, platformSettingsApi } from "../../api/client";
-import { useT } from "../../i18n";
+import { tOr, useT } from "../../i18n";
 
 type Mode = "emails" | "letters";
 interface Banner { key: string; name: string; url: string; still: string }
@@ -139,9 +139,9 @@ export default function DesignSettings({ mode }: { mode: Mode }) {
                       {[...banners, { key: "none", name: t("design22.no_banner"), url: "", still: "" }].map((b) => (
                         <ButtonBase key={b.key} onClick={() => set(bannerKey, b.key)} aria-pressed={vals[bannerKey] === b.key} data-testid={`banner-${b.key}`}
                           sx={{ display: "block", borderRadius: "10px", overflow: "hidden", border: `2px solid ${vals[bannerKey] === b.key ? f.brand : f.line}`, textAlign: "left" }}>
-                          {b.url ? <Box component="img" src={apiUrl(b.url) ?? ""} alt={b.name} sx={{ width: "100%", display: "block" }} />
+                          {b.url ? <Box component="img" src={apiUrl(b.url) ?? ""} alt={tOr(`banner.${b.key}`, b.name)} sx={{ width: "100%", display: "block" }} />
                             : <Box sx={{ height: 54, display: "grid", placeItems: "center", bgcolor: f.surface2, fontSize: 13 }}>{b.name}</Box>}
-                          <Typography sx={{ fontSize: 12, px: 0.75, py: 0.25 }}>{b.name}</Typography>
+                          <Typography sx={{ fontSize: 12, px: 0.75, py: 0.25 }}>{tOr(`banner.${b.key}`, b.name)}</Typography>
                         </ButtonBase>
                       ))}
                     </Box>

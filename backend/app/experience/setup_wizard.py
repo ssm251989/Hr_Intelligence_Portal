@@ -42,6 +42,15 @@ def _has_tenant_value(db: Session, tenant: TenantContext, key: str) -> bool:
     return db.query(SettingValue).filter(SettingValue.tenant_id == tenant.tenant_id, SettingValue.key == key, SettingValue.scope_type == "tenant").first() is not None
 
 
+# Part 35: the screen shows these in the person's language (i18n/pages/serverText.ts "setupdetail.*"); the English stays the fallback.
+_MAILBOX_KEYS = {
+    "No mailbox is connected for outgoing email yet.": "setupdetail.mailbox.none",
+    "The outgoing mailbox connection isn't active.": "setupdetail.mailbox.inactive",
+    "Send a test email to confirm the mailbox works.": "setupdetail.mailbox.untested",
+    "Mailbox connected and tested.": "setupdetail.mailbox.ok",
+}
+
+
 def _mailbox_state(db: Session, tenant: TenantContext) -> tuple[bool, str]:
     route = (
         db.query(ConnectionRoute)
@@ -83,7 +92,9 @@ def progress(db: Session, tenant: TenantContext) -> dict:
         if step == "import_employees" and "core_hr" not in on:
             continue  # Part 18.5: no employee records module -> no "import employees" step
         done, detail = checks[step]
+        detail_key = _MAILBOX_KEYS.get(detail, "") if step == "mailbox" else f"setupdetail.{step}"
         steps.append({"step": step, "done": bool(done), "skipped": step in skipped and not done, "detail": detail,
+                      "detail_key": detail_key, "detail_vars": {"count": admins} if step == "invite_admins" else {},
                       "skippable": step in SKIPPABLE, "fix_path": _FIX_PATHS[step]})
     complete = sum(1 for s in steps if s["done"])
     settled = sum(1 for s in steps if s["done"] or s["skipped"])
@@ -106,7 +117,7 @@ def values(db: Session, tenant: TenantContext) -> dict:
                       for l in db.query(Location).filter(Location.tenant_id == tenant.tenant_id).order_by(Location.name)],
         "branding": {"primary_color": theme.primary_color if theme else None, "secondary_color": theme.secondary_color if theme else None,
                      "logo_url": f"/api/v1/public/media/brand.logo?v={int(logo.updated_at.timestamp())}" if logo and logo.updated_at else None},
-        "mailbox": {"connected": mailbox_ok, "detail": mailbox_detail},
+        "mailbox": {"connected": mailbox_ok, "detail": mailbox_detail, "detail_key": _MAILBOX_KEYS.get(mailbox_detail, "")},
         "employees": {"count": db.query(Employee).filter(Employee.tenant_id == tenant.tenant_id).count()},
         "modules": s.get("platform.modules.enabled", ctx) or [],
         "available_modules": available_modules(db, tenant),  # Part 18.5

@@ -18,7 +18,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 
 import { extractErrorMessage, http, platformSettingsApi } from "../../api/client";
-import { useT } from "../../i18n";
+import { tOr, useT } from "../../i18n";
 import ConfirmDialog from "../ConfirmDialog";
 import { formatDateTime } from "../../utils/datetime";
 
@@ -154,8 +154,8 @@ export default function GenAISettingsPage() {
           <TableBody>
             {d.features.filter((f) => f.code !== "platform.genai_test").map((f) => (
               <TableRow key={f.code}>
-                <TableCell>{f.label}</TableCell>
-                <TableCell>{f.module}</TableCell>
+                <TableCell>{tOr(`aiFeature.${f.code}`, f.label)}</TableCell>
+                <TableCell>{tOr(`genaiSettings.module.${f.module}`, f.module)}</TableCell>
                 <TableCell>
                   {f.model_key ? (
                     <TextField select size="small" value={f.model ?? ""} onChange={(e) => save(`ai.models.${f.model_key}`, e.target.value)} sx={{ minWidth: 180 }}>
@@ -207,7 +207,7 @@ export default function GenAISettingsPage() {
         <Stack spacing={1}>
           {d.modules.filter((m) => m !== "platform").map((m) => (
             <Stack key={m} direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ sm: "center" }}>
-              <Typography sx={{ width: 160, fontWeight: 600 }}>{m}</Typography>
+              <Typography sx={{ width: 160, fontWeight: 600 }}>{tOr(`genaiSettings.module.${m}`, m)}</Typography>
               <TextField size="small" type="number" label={t("genai.module_limit")} placeholder={t("genai.no_limit")} defaultValue={d.limits.module_monthly_tokens[m] ?? ""} sx={{ width: 220 }}
                 onBlur={(e) => { const v = e.target.value; const next = { ...d.limits.module_monthly_tokens }; if (v) next[m] = Number(v); else delete next[m]; void save("ai.limits.module_monthly_tokens", next); }} />
               <TextField select size="small" label={t("genai.at_100")} value={d.limits.on_limit[m] ?? "block"} sx={{ width: 220 }}
@@ -227,7 +227,7 @@ export default function GenAISettingsPage() {
           </Stack>
           {d.limits.status.map((s) => (
             <Box key={`${s.scope}-${s.key}`}>
-              <Typography variant="body2">{t("genai.limit_line", { what: s.scope === "company" ? t("genai.company") : s.key, used: s.used.toLocaleString(), limit: s.limit.toLocaleString(), pct: s.pct })}</Typography>
+              <Typography variant="body2">{t("genai.limit_line", { what: s.scope === "company" ? t("genai.company") : tOr(`genaiSettings.module.${s.key}`, s.key), used: s.used.toLocaleString(), limit: s.limit.toLocaleString(), pct: s.pct })}</Typography>
               <LinearProgress variant="determinate" value={Math.min(100, s.pct)} color={s.pct >= 100 ? "error" : s.pct >= d.limits.warn_pct ? "warning" : "primary"} />
             </Box>
           ))}

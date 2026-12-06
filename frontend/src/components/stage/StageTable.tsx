@@ -93,7 +93,7 @@ export default function StageTable({ stage, onOpen, bulkActions, refreshSignal =
 
   const rows = data?.items ?? [];
   const exportRows = (list: StageRow[]) => downloadCsv(`${stage}-candidates.csv`,
-    [t("stage.col.name"), "Email", t("stage.col.job"), t("stage.col.department"), t("stage.col.status"), t("stage.col.days")],
+    [t("stage.col.name"), t("stageTable.email"), t("stage.col.job"), t("stage.col.department"), t("stage.col.status"), t("stage.col.days")],
     list.map((r) => [r.name, r.email, r.job, r.department, r.status, r.days_in_stage]));
   const exportAll = async () => {
     const blob = await http.fetchBlob(`/api/v1/ui/stage-table/${stage}/export?${params}`);
@@ -193,7 +193,8 @@ export default function StageTable({ stage, onOpen, bulkActions, refreshSignal =
         </Table>
       </TableContainer>
       <TablePagination component="div" count={data?.total ?? 0} page={page} rowsPerPage={perPage} rowsPerPageOptions={[25, 50, 100, 250, 500]}
-        onPageChange={(_e, p) => setPage(p)} onRowsPerPageChange={(e) => setPerPage(Number(e.target.value))} />
+        onPageChange={(_e, p) => setPage(p)} onRowsPerPageChange={(e) => setPerPage(Number(e.target.value))}
+        labelRowsPerPage={t("stageTable.rows_per_page")} labelDisplayedRows={({ from, to, count }) => t("stageTable.displayed", { from, to, total: count })} />
     </Card>
   );
 }

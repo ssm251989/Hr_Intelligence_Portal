@@ -17,6 +17,7 @@ import Typography from "@mui/material/Typography";
 
 import { extractErrorMessage, http } from "../../api/client";
 import { useT } from "../../i18n";
+import { roleLabel } from "../../i18n/roleNames";
 import ConfirmDialog from "../ConfirmDialog";
 
 interface UserRow { id: string; email: string; full_name: string | null; role: string; roles: string[]; active: boolean; two_step: boolean; locked: boolean; is_me: boolean }
@@ -83,7 +84,7 @@ export default function UsersPage() {
                     <TextField select size="small" value={u.role} disabled={busy || u.is_me} title={u.is_me ? t("users.own_role") : undefined} onChange={(e) => run(() => http.patch(`/api/v1/ui/users/${u.id}`, { role: e.target.value }), t("users.role_changed"))} sx={{ minWidth: 160 }}>
                       {ROLES.map((r) => <MenuItem key={r} value={r}>{t(`users.role.${r}`)}</MenuItem>)}
                     </TextField>
-                    {u.roles.length > 0 && <Typography variant="caption" sx={{ display: "block" }}>{u.roles.join(", ")}</Typography>}
+                    {u.roles.length > 0 && <Typography variant="caption" sx={{ display: "block" }}>{u.roles.map(roleLabel).join(", ")}</Typography>}
                   </TableCell>
                   <TableCell>
                     <Stack direction="row" spacing={0.5}>

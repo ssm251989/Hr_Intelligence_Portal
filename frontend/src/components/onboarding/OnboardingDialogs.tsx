@@ -312,7 +312,7 @@ export function WelcomeEditor({ initial, onSave }: { initial: WelcomeContent; on
         <InfoTip text={t("onboarding.welcome.buddy_tip")} />
       </Typography>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-        <TextField label={t("onboarding.welcome.buddy_name")} placeholder="Meera S" value={buddyName} onChange={(e) => setBuddyName(e.target.value)} fullWidth helperText={t("onboarding.welcome.buddy_name_hint")} />
+        <TextField label={t("onboarding.welcome.buddy_name")} placeholder={t("onboardingDialogs.buddy_name_ph")} value={buddyName} onChange={(e) => setBuddyName(e.target.value)} fullWidth helperText={t("onboarding.welcome.buddy_name_hint")} />
         <TextField label={t("onboarding.welcome.buddy_title")} placeholder={t("onboarding.welcome.buddy_title_ph")} value={buddyTitle} onChange={(e) => setBuddyTitle(e.target.value)} fullWidth helperText={t("onboarding.start.optional")} />
       </Stack>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>

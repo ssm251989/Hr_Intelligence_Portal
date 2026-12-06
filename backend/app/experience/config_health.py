@@ -23,9 +23,12 @@ _NEEDED_PURPOSES = {
 }
 
 
-def _issue(severity: str, code: str, message: str, fix: str, fix_path: str, action_label: str = "Fix it", **extra) -> dict:
+def _issue(severity: str, code: str, message: str, fix: str, fix_path: str, action_label: str = "Fix it", *, i18n: str = "", vars: dict | None = None, **extra) -> dict:
     # Part 16.2: `message` is plain words (what + why), `action_label` is the one-click fix button.
-    return {"severity": severity, "code": code, "message": message, "fix": fix, "fix_path": fix_path, "action_label": action_label, **extra}
+    # Part 35: `i18n` names the screen text ("<i18n>.message" / ".fix" / ".action" in i18n/pages/health.ts) and `vars`
+    # fills its {placeholders}; the English here stays the fallback.
+    return {"severity": severity, "code": code, "message": message, "fix": fix, "fix_path": fix_path, "action_label": action_label,
+            "i18n": i18n or f"health.{code.lower()}", "vars": vars or {}, **extra}
 
 
 def check(db: Session, tenant: TenantContext) -> dict:
@@ -62,7 +65,8 @@ def check(db: Session, tenant: TenantContext) -> dict:
         if not _is_routed(purpose):
             message, label, path = purpose_health(purpose)
             issues.append(_issue("error" if purpose.startswith("email.outbound") else "warning", "UNROUTED_PURPOSE",
-                                 message, "Connect the account once; everything that needs it starts working.", path, label, purpose=purpose))
+                                 message, "Connect the account once; everything that needs it starts working.", path, label, purpose=purpose,
+                                 i18n=f"health.unrouted.{purpose.replace('.', '_')}"))
 
     published = {(t.key, t.channel) for t in db.query(MessageTemplate).filter(MessageTemplate.tenant_id == tenant.tenant_id, MessageTemplate.status == "published").all()}
     published_keys = {k for k, _ in published}
@@ -71,14 +75,15 @@ def check(db: Session, tenant: TenantContext) -> dict:
             name = describe_template(rule.template_key)["name"]
             issues.append(_issue("error", "UNPUBLISHED_TEMPLATE", f"The \"{name}\" email isn't ready yet, so \"{rule.name}\" can't send it.",
                                  "Open the email, check the wording and publish it - or switch that notification off.",
-                                 "/settings/communication/templates", "Open the email", rule_id=str(rule.id)))
+                                 "/settings/communication/templates", "Open the email", rule_id=str(rule.id), vars={"email": name, "rule": rule.name}))
 
     for definition in db.query(WorkflowDefinition).filter(WorkflowDefinition.tenant_id == tenant.tenant_id, WorkflowDefinition.status == "published").all():
         nodes = (definition.graph_json or {}).get("nodes", {})
         for node_id, node in nodes.items():
             if node.get("type") == "approval" and not node.get("approvers"):
                 issues.append(_issue("error", "WORKFLOW_NO_APPROVERS", f"\"{definition.name}\" has an approval step with nobody to approve it.",
-                                     "Choose who approves that step, then save.", "/settings/automation/approvals", "Choose approvers", workflow_key=definition.key))
+                                     "Choose who approves that step, then save.", "/settings/automation/approvals", "Choose approvers", workflow_key=definition.key,
+                                     vars={"name": definition.name}))
 
     from app.platform.iam.mfa import is_available as two_step_available
 
@@ -90,12 +95,12 @@ def check(db: Session, tenant: TenantContext) -> dict:
         n = len(admins_no_mfa)
         issues.append(_issue("error", "ADMIN_WITHOUT_2FA", f"{n} admin{'s' if n != 1 else ''} sign in without 2-step verification.",
                              "Admins can change everything, so their accounts need the extra code.", "/settings/people/two-step",
-                             "Invite them to set it up", count=n))
+                             "Invite them to set it up", count=n, vars={"count": n}))
     if no_mfa and not mfa_required:
         n = len(no_mfa)
         issues.append(_issue("warning", "USERS_WITHOUT_2FA", f"{n} {'people sign' if n != 1 else 'person signs'} in without 2-step verification.",
                              "Invite them to set it up; once they have, switch on \"Require 2-step verification\".", "/settings/people/two-step",
-                             "Invite them to set it up", count=n))
+                             "Invite them to set it up", count=n, vars={"count": n}))
 
     soon = datetime.now(timezone.utc) + timedelta(days=7)
     for token_row in db.query(ConnectionOAuthToken).filter(ConnectionOAuthToken.tenant_id == tenant.tenant_id, ConnectionOAuthToken.expires_at.isnot(None),
@@ -104,18 +109,19 @@ def check(db: Session, tenant: TenantContext) -> dict:
         if connection is not None and not token_row.refresh_secret_ref:
             issues.append(_issue("warning", "OAUTH_EXPIRING", f"The connection to {connection.name} stops working on {token_row.expires_at:%d %b %Y}.",
                                  "Reconnect it before then so emails and calendars keep working.", "/settings/integrations/connections", "Reconnect",
-                                 connection_id=str(connection.id)))
+                                 connection_id=str(connection.id), vars={"name": connection.name, "date": token_row.expires_at.date().isoformat()}))
 
     for connection in db.query(Connection).filter(Connection.tenant_id == tenant.tenant_id, Connection.status.in_(("active", "error"))).all():
         result = connection.last_test_result or {}
         if connection.status == "error" or (connection.last_tested_at is not None and result.get("success") is False):
             issues.append(_issue("warning", "CONNECTION_FAILING", f"{connection.name} isn't working - its last check failed.",
                                  f"{result.get('error') or 'Open it, check the details and test again.'}", "/settings/integrations/connections",
-                                 "Check connection", connection_id=str(connection.id)))
+                                 "Check connection", connection_id=str(connection.id),
+                                 vars={"name": connection.name, "error": result.get("error") or ""}, i18n="health.connection_failing" + ("" if result.get("error") else ".no_error")))
         elif connection.last_tested_at is None:  # Part 18.3: "connected" means connected AND tested
             issues.append(_issue("info", "CONNECTION_NOT_TESTED", f"{connection.name} hasn't been tested yet.",
                                  "Press \"Re-check now\" (or Test on the connection) to make sure it works.", "/settings/integrations/connections",
-                                 "Test it", connection_id=str(connection.id)))
+                                 "Test it", connection_id=str(connection.id), vars={"name": connection.name}))
 
     # Fix 2026-10-05: only when the HR assistant is switched on; clears once one policy is Ready
     if "copilot" in modules and feature_enabled(db, tenant, "copilot.chat"):

@@ -46,7 +46,7 @@ const defaultSteps = (t: TFunction): TourStep[] => [
   { target: '[data-tour="page-title"]', title: t("tour.what_title"), content: t("tour.what_body") },
   { target: '[data-tour="page-primary"]', title: t("tour.start_title"), content: t("tour.start_body") },
   { target: '[data-tour="global-search"]', title: t("tour.search_title"), content: t("tour.search_body") },
-  { target: 'nav[aria-label="Main"]', title: t("tour.menu_title"), content: t("tour.menu_body") },
+  { target: '[data-tour="main-nav"]', title: t("tour.menu_title"), content: t("tour.menu_body") },
 ];
 
 export default function PageTour({ tourKey, steps, autoStart = true }: { tourKey: string; steps?: TourStep[]; autoStart?: boolean }) {

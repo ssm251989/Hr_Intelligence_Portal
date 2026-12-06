@@ -60,7 +60,7 @@ import { useT } from "../i18n";
 import { EmptyState, FriendlyError, PageHeader, StatusChip, statusStyle } from "../ui-kit";
 import { downloadCsv } from "../utils/csv";
 import { downloadResume } from "../utils/resume";
-import { matchScoreDisplay } from "../utils/screeningScore";
+import { matchScoreDisplay, screeningRemarksText } from "../utils/screeningScore";
 import { formatDate } from "../utils/datetime";
 
 // Part 15.4 Candidates list: table AND Kanban board (switch remembered per browser, table by
@@ -649,8 +649,8 @@ export default function CandidatesListPage() {
                         {show("remarks") && (
                           <TableCell sx={{ maxWidth: 220, width: 220 }}>
                             {row.remarks ? (
-                              <Tooltip title={row.remarks}>
-                                <Typography variant="body2" noWrap sx={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}>{row.remarks}</Typography>
+                              <Tooltip title={screeningRemarksText(row.remarks, t)}>
+                                <Typography variant="body2" noWrap sx={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}>{screeningRemarksText(row.remarks, t)}</Typography>
                               </Tooltip>
                             ) : (
                               "—"

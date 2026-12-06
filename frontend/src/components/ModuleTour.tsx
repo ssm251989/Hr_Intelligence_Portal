@@ -11,11 +11,14 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 
+import { useT } from "../i18n";
+
 // Part 14 section 11 (docs/HRMS_COMPLETE_SPEC.txt): a short tour the first time someone opens
 // a module, replayable from the "?" button. Deliberately dependency-free (a dialog stepper,
 // not a spotlight library) -- L-V4's react-joyride spotlight tours with clips are a later
 // upgrade (see docs/build_log.md Part 14). "Seen" is a per-browser UI preference.
 
+// Part 35: title and body are text keys (moduleTour.*), looked up when shown.
 interface TourStep {
   title: string;
   body: string;
@@ -23,19 +26,19 @@ interface TourStep {
 
 const TOURS: { prefix: string; id: string; steps: TourStep[] }[] = [
   { prefix: "/setup", id: "setup", steps: [
-    { title: "Set up in eight steps", body: "Each step turns green on its own when the thing really exists -- a tested mailbox, imported employees -- so the checklist can't drift from reality." },
-    { title: "Skip and come back", body: "Optional steps can be skipped. The checklist stays on your home page until everything is done." },
+    { title: "moduleTour.setup.1_title", body: "moduleTour.setup.1_body" },
+    { title: "moduleTour.setup.2_title", body: "moduleTour.setup.2_body" },
   ] },
   { prefix: "/approvals", id: "inbox", steps: [
-    { title: "Everything waiting on you", body: "Approvals from every module land here, oldest first. You can also approve straight from the email you received." },
-    { title: "AI suggestions", body: "Agents only suggest. Nothing they propose happens until you approve or edit it." },
+    { title: "moduleTour.inbox.1_title", body: "moduleTour.inbox.1_body" },
+    { title: "moduleTour.inbox.2_title", body: "moduleTour.inbox.2_body" },
   ] },
   { prefix: "/reports", id: "reports", steps: [
-    { title: "Build your own report", body: "Pick a dataset, choose columns or group-by, run it. You only ever see data you're allowed to see." },
-    { title: "Save and share", body: "Save a report, share it with a role, or schedule it by email. Shared reports run with each viewer's own access." },
+    { title: "moduleTour.reports.1_title", body: "moduleTour.reports.1_body" },
+    { title: "moduleTour.reports.2_title", body: "moduleTour.reports.2_body" },
   ] },
   { prefix: "/settings", id: "settings", steps: [
-    { title: "Every setting explains itself", body: "Each setting shows what it does and what it affects. Search by name, and use History to see or undo a change." },
+    { title: "moduleTour.settings.1_title", body: "moduleTour.settings.1_body" },
   ] },
 ];
 
@@ -59,7 +62,8 @@ function markSeen(id: string) {
 
 export default function ModuleTour() {
   const location = useLocation();
-  const tour = TOURS.find((t) => location.pathname.startsWith(t.prefix));
+  const tour = TOURS.find((x) => location.pathname.startsWith(x.prefix));
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
 
@@ -77,20 +81,20 @@ export default function ModuleTour() {
 
   return (
     <>
-      <Tooltip title="Tour of this page">
-        <IconButton color="inherit" aria-label="Show a short tour of this page" onClick={() => { setStep(0); setOpen(true); }}>
+      <Tooltip title={t("moduleTour.tooltip")}>
+        <IconButton color="inherit" aria-label={t("moduleTour.aria")} onClick={() => { setStep(0); setOpen(true); }}>
           <HelpOutlineIcon />
         </IconButton>
       </Tooltip>
       <Dialog open={open} onClose={close} maxWidth="xs" fullWidth aria-labelledby="tour-title">
-        <DialogTitle id="tour-title">{current.title}</DialogTitle>
+        <DialogTitle id="tour-title">{t(current.title)}</DialogTitle>
         <DialogContent>
-          <Typography>{current.body}</Typography>
+          <Typography>{t(current.body)}</Typography>
         </DialogContent>
         <MobileStepper variant="dots" steps={tour.steps.length} position="static" activeStep={step} backButton={null} nextButton={null} sx={{ justifyContent: "center" }} />
         <DialogActions>
-          <Button onClick={close}>{step === tour.steps.length - 1 ? "Done" : "Skip"}</Button>
-          {step < tour.steps.length - 1 && <Button variant="contained" onClick={() => setStep(step + 1)}>Next</Button>}
+          <Button onClick={close}>{step === tour.steps.length - 1 ? t("action.done") : t("action.skip")}</Button>
+          {step < tour.steps.length - 1 && <Button variant="contained" onClick={() => setStep(step + 1)}>{t("action.next")}</Button>}
         </DialogActions>
       </Dialog>
     </>

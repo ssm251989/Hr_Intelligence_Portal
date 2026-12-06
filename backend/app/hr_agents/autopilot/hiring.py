@@ -55,7 +55,9 @@ def shortlist_rule(db: Session, tenant, application, run: Run) -> Optional[str]:
     record(db, tenant, run, agent="screening", action="auto_shortlist", outcome="decided", rule_key="autopilot.rules.shortlist_min_score",
            entity_type="application", entity_id=application.id,
            summary=f"Shortlisted {n['candidate']} for {n['job']} (score {score_round(application.composite_score)} >= {threshold}); "
-                   "the recruiter can undo it during the undo window.")
+                   "the recruiter can undo it during the undo window.",
+           summary_key="autopilot.sum.auto_shortlist",
+           summary_vars={"candidate": n["candidate"], "job": n["job"], "score": score_round(application.composite_score), "threshold": threshold})
     return "decided"
 
 
@@ -86,7 +88,9 @@ def propose_shortlist(db: Session, tenant, application, run: Run) -> Optional[st
              payload={**n, "candidates": [{"application_id": str(application.id), "name": n["candidate"], "score": score_round(score)}], "reason": reason},
              permission="recruitment.shortlisting.edit", entity_type="application", entity_id=application.id)
     record(db, tenant, run, agent="screening", action="propose_shortlist", outcome="proposed", entity_type="application", entity_id=application.id,
-           summary=f"{n['candidate']} ({n['job']}): {reason} Prepared the shortlist for HR to approve.", details={"card_id": str(c.id), "score": score, "threshold": cut})
+           summary=f"{n['candidate']} ({n['job']}): {reason} Prepared the shortlist for HR to approve.", details={"card_id": str(c.id), "score": score, "threshold": cut},
+           summary_key="autopilot.sum.propose_shortlist",
+           summary_vars={"candidate": n["candidate"], "job": n["job"], "score": score_round(score), "threshold": cut})
     return "proposed"
 
 
@@ -106,7 +110,7 @@ def scheduling(db: Session, tenant, application, run: Run) -> Optional[str]:
              permission="recruitment.interview.edit", entity_type="application", entity_id=application.id)
     record(db, tenant, run, agent="scheduling", action="propose_interview_send", outcome="proposed", entity_type="application", entity_id=application.id,
            summary=f"{n['candidate']} ({n['job']}) is shortlisted; the job schedules by hand, so the interview times are ready for HR to send.",
-           details={"card_id": str(c.id)})
+           details={"card_id": str(c.id)}, summary_key="autopilot.sum.propose_interview_send", summary_vars={"candidate": n["candidate"], "job": n["job"]})
     return "proposed"
 
 
@@ -140,13 +144,15 @@ def source_thin_jobs(db: Session, tenant, run: Run) -> int:
         sug = recruiter_sourcing_shortlist(db, tenant, job.id, limit=10)
         if sug is None:
             record(db, tenant, run, agent="sourcing", action="propose_pool", outcome="skipped", entity_type="job_role", entity_id=job.id,
-                   summary=f"{job.title}: only {strong} strong candidate(s) and nobody matching in the talent pool - consider more job boards.")
+                   summary=f"{job.title}: only {strong} strong candidate(s) and nobody matching in the talent pool - consider more job boards.",
+                   summary_key="autopilot.sum.pool_none", summary_vars={"job": job.title, "count": strong})
             continue
         notify(db, tenant, job_people(db, tenant, job), f"{job.title}: {len(sug.payload_json.get('candidates', []))} people from your talent pool may fit - see My approvals.",
                "/approvals", entity_type="job_role", entity_id=job.id)
         record(db, tenant, run, agent="sourcing", action="propose_pool", outcome="proposed", entity_type="job_role", entity_id=job.id,
                summary=f"{job.title} has only {strong} strong candidate(s); proposed {len(sug.payload_json.get('candidates', []))} from the talent pool.",
-               details={"card_id": str(sug.id)})
+               details={"card_id": str(sug.id)}, summary_key="autopilot.sum.pool_proposed",
+               summary_vars={"job": job.title, "count": strong, "proposed": len(sug.payload_json.get('candidates', []))})
         done += 1
     return done
 
@@ -177,16 +183,19 @@ def salary(db: Session, tenant, application, run: Run) -> Optional[str]:
                                reason=f"Autopilot rule: {over}% above the band (limit {limit}%)")
         except ValueError as exc:  # e.g. the department budget would be exceeded -> HR decides
             db.rollback()
-            return _salary_card(db, tenant, application, run, n, expected, band_max, over, why=str(exc))
+            return _salary_card(db, tenant, application, run, n, expected, band_max, over, why=str(exc))  # the check's own words (English)
         record(db, tenant, run, agent="salary", action="salary_rule_approve", outcome="decided", rule_key="autopilot.rules.salary_max_over_band_pct",
                entity_type="application", entity_id=application.id,
-               summary=f"Approved {n['candidate']}'s salary of {expected:,.0f} for {n['job']} ({over}% above the band, rule allows {limit}%).")
+               summary=f"Approved {n['candidate']}'s salary of {expected:,.0f} for {n['job']} ({over}% above the band, rule allows {limit}%).",
+               summary_key="autopilot.sum.salary_rule_approve",
+               summary_vars={"candidate": n["candidate"], "job": n["job"], "amount": f"{expected:,.0f}", "over": over, "limit": limit})
         return "decided"
     return _salary_card(db, tenant, application, run, n, expected, band_max, over,
-                        why=f"{over}% above the band" + (f" (rule allows {limit}%)" if limit else "") if over is not None else "figures incomplete")
+                        why=f"{over}% above the band" + (f" (rule allows {limit}%)" if limit else "") if over is not None else "figures incomplete",
+                        why_code=("over_band_limit" if limit else "over_band") if over is not None else "incomplete", limit=limit)
 
 
-def _salary_card(db, tenant, application, run, n, expected, band_max, over, *, why: str) -> Optional[str]:
+def _salary_card(db, tenant, application, run, n, expected, band_max, over, *, why: str, why_code: str = "", limit: int = 0) -> Optional[str]:
     if waiting_card(db, tenant, "agent_salary_decision", application.id):
         return None
     if band_max and expected and expected > band_max:
@@ -198,7 +207,9 @@ def _salary_card(db, tenant, application, run, n, expected, band_max, over, *, w
              permission="recruitment.salary.edit", entity_type="application", entity_id=application.id)
     record(db, tenant, run, agent="salary", action="propose_salary", outcome="proposed", entity_type="application", entity_id=application.id,
            summary=f"{n['candidate']} ({n['job']}): proposed a {decision}{f' at {amount:,.0f}' if amount else ''} for HR - {why}.",
-           details={"card_id": str(c.id)})
+           details={"card_id": str(c.id)}, summary_key="autopilot.sum.propose_salary" if amount else "autopilot.sum.propose_salary_no_amount",
+           summary_vars={"candidate": n["candidate"], "job": n["job"], "decision": decision, "decision_code": decision,
+                         "amount": f"{amount:,.0f}" if amount else "", "why": why, "why_code": why_code, "over": over if over is not None else "", "limit": limit})
     return "proposed"
 
 
@@ -221,7 +232,9 @@ def documents(db: Session, tenant, application, run: Run) -> Optional[str]:
         record(db, tenant, run, agent="documents", action="documents_rule_approve", outcome="decided",
                rule_key="autopilot.rules.documents_auto_approve", entity_type="application", entity_id=application.id,
                summary=f"Approved {n['candidate']}'s {out['approved']} joining document(s) - all in, no AI flag, name and date of birth match"
-                       f"{'; BGV started' if out.get('moved_to_bgv') else ''}.")
+                       f"{'; BGV started' if out.get('moved_to_bgv') else ''}.",
+               summary_key="autopilot.sum.documents_rule_approve_bgv" if out.get("moved_to_bgv") else "autopilot.sum.documents_rule_approve",
+               summary_vars={"candidate": n["candidate"], "count": out["approved"]})
         return "decided"
     if waiting_card(db, tenant, "agent_documents_approve", application.id):
         return None
@@ -231,7 +244,9 @@ def documents(db: Session, tenant, application, run: Run) -> Optional[str]:
              permission="recruitment.bgv.edit", entity_type="application", entity_id=application.id)
     record(db, tenant, run, agent="documents", action="propose_documents", outcome="proposed", entity_type="application", entity_id=application.id,
            summary=f"All documents of {n['candidate']} are in" + (f"; check: {', '.join(flags)}." if flags else "; nothing flagged.") + " Waiting for HR.",
-           details={"card_id": str(c.id), "flags": flags})
+           details={"card_id": str(c.id), "flags": flags},
+           summary_key="autopilot.sum.documents_flagged" if flags else "autopilot.sum.documents_clean",
+           summary_vars={"candidate": n["candidate"], "flags": ", ".join(flags)})
     return "proposed"
 
 
@@ -257,7 +272,8 @@ def bgv_assign(db: Session, tenant, application, run: Run) -> Optional[str]:
             notify(db, tenant, job_people(db, tenant, _job(db, application)), f"BGV for {n['candidate']} can't start: no BGV vendor is set up.",
                    "/agencies", entity_type="application", entity_id=application.id)
             record(db, tenant, run, agent="bgv", action="no_vendor", outcome="escalated", entity_type="application", entity_id=application.id,
-                   summary=f"No active BGV vendor for {n['candidate']} - told HR to add one under Agencies.")
+                   summary=f"No active BGV vendor for {n['candidate']} - told HR to add one under Agencies.",
+                   summary_key="autopilot.sum.no_vendor", summary_vars={"candidate": n["candidate"]})
         return "escalated"
     best = sorted(options, key=lambda v: (v.get("turnaround_days") or 99, v["name"]))[0]
     due = date.today() + timedelta(days=int(best.get("turnaround_days") or 7))
@@ -270,17 +286,20 @@ def bgv_assign(db: Session, tenant, application, run: Run) -> Optional[str]:
         except ValueError as exc:
             db.rollback()
             record(db, tenant, run, agent="bgv", action="assign_vendor", outcome="failed", entity_type="application", entity_id=application.id,
-                   summary=f"Could not send {n['candidate']}'s BGV to {best['name']}: {exc}")
+                   summary=f"Could not send {n['candidate']}'s BGV to {best['name']}: {exc}",
+                   summary_key="autopilot.sum.assign_vendor_failed", summary_vars={"candidate": n["candidate"], "vendor": best["name"], "error": str(exc)[:400]})
             return "failed"
         record(db, tenant, run, agent="bgv", action="assign_vendor", outcome="decided", rule_key="autopilot.rules.bgv_auto_assign_vendor",
                entity_type="application", entity_id=application.id,
-               summary=f"Sent {n['candidate']}'s BGV to {best['name']} (fastest vendor, due {due.isoformat()}).")
+               summary=f"Sent {n['candidate']}'s BGV to {best['name']} (fastest vendor, due {due.isoformat()}).",
+               summary_key="autopilot.sum.assign_vendor", summary_vars={"candidate": n["candidate"], "vendor": best["name"], "due": due.isoformat()})
         return "decided"
     c = card(db, tenant, kind="agent_bgv_assign", by_agent="bgv", title=f"Send {n['candidate']}'s BGV to {best['name']}",
              payload={**n, "agency_id": best["id"], "vendor": best["name"], "checks": checks, "due_date": due.isoformat()},
              permission="recruitment.bgv.edit", entity_type="application", entity_id=application.id)
     record(db, tenant, run, agent="bgv", action="propose_vendor", outcome="proposed", entity_type="application", entity_id=application.id,
-           summary=f"Proposed sending {n['candidate']}'s BGV to {best['name']} (due {due.isoformat()}).", details={"card_id": str(c.id)})
+           summary=f"Proposed sending {n['candidate']}'s BGV to {best['name']} (due {due.isoformat()}).", details={"card_id": str(c.id)},
+           summary_key="autopilot.sum.propose_vendor", summary_vars={"candidate": n["candidate"], "vendor": best["name"], "due": due.isoformat()})
     return "proposed"
 
 
@@ -343,17 +362,21 @@ def bgv_report(db: Session, tenant, application, run: Run) -> Optional[str]:
     n = names(db, application)
     v = read_report(db, tenant, a)
     record(db, tenant, run, agent="bgv", action="read_report", outcome="done", entity_type="application", entity_id=application.id,
-           summary=f"Read {n['candidate']}'s BGV report: {v['verdict']} ({round(v['confidence'] * 100)}% sure). {v['summary']}", details=v)
+           summary=f"Read {n['candidate']}'s BGV report: {v['verdict']} ({round(v['confidence'] * 100)}% sure). {v['summary']}", details=v,
+           summary_key="autopilot.sum.read_report",
+           summary_vars={"candidate": n["candidate"], "verdict": v["verdict"], "verdict_code": v["verdict"], "percent": round(v["confidence"] * 100), "summary": v["summary"]})
     if v["verdict"] == "clear" and v["confidence"] >= 0.9 and rule(db, tenant, "bgv_auto_pass_clear_report"):
         try:
             bgv_decision.decide(db, tenant, application, decision="passed", actor=ACTOR, note=f"Autopilot: report read as clear. {v['summary']}"[:1000])
         except ValueError as exc:
             db.rollback()
             record(db, tenant, run, agent="bgv", action="bgv_rule_pass", outcome="failed", entity_type="application", entity_id=application.id,
-                   summary=f"Could not mark {n['candidate']}'s BGV passed: {exc}")
+                   summary=f"Could not mark {n['candidate']}'s BGV passed: {exc}",
+                   summary_key="autopilot.sum.bgv_pass_failed", summary_vars={"candidate": n["candidate"], "error": str(exc)[:400]})
             return "failed"
         record(db, tenant, run, agent="bgv", action="bgv_rule_pass", outcome="decided", rule_key="autopilot.rules.bgv_auto_pass_clear_report",
-               entity_type="application", entity_id=application.id, summary=f"Marked {n['candidate']}'s BGV passed - the report is fully clear.")
+               entity_type="application", entity_id=application.id, summary=f"Marked {n['candidate']}'s BGV passed - the report is fully clear.",
+               summary_key="autopilot.sum.bgv_pass", summary_vars={"candidate": n["candidate"]})
         offer(db, tenant, application, Run("event", "bgv_passed"))
         return "decided"
     decision = {"clear": "passed", "discrepancy": "discrepancy", "adverse": "failed"}.get(v["verdict"])
@@ -363,7 +386,8 @@ def bgv_report(db: Session, tenant, application, run: Run) -> Optional[str]:
              title=f"BGV result for {n['candidate']}: AI reads it as {v['verdict']} - please confirm",
              payload=payload, permission="recruitment.bgv.edit", entity_type="application", entity_id=application.id)
     record(db, tenant, run, agent="bgv", action="propose_bgv_result", outcome="proposed", entity_type="application", entity_id=application.id,
-           summary=f"Asked HR to decide {n['candidate']}'s BGV (AI reading: {v['verdict']}).", details={"card_id": str(c.id)})
+           summary=f"Asked HR to decide {n['candidate']}'s BGV (AI reading: {v['verdict']}).", details={"card_id": str(c.id)},
+           summary_key="autopilot.sum.propose_bgv_result", summary_vars={"candidate": n["candidate"], "verdict": v["verdict"], "verdict_code": v["verdict"]})
     return "proposed"
 
 
@@ -402,17 +426,20 @@ def offer(db: Session, tenant, application, run: Run) -> Optional[str]:
         except ValueError as exc:
             db.rollback()
             record(db, tenant, run, agent="offer", action="joining_dates_rule", outcome="failed", entity_type="application", entity_id=application.id,
-                   summary=f"Could not send joining dates to {n['candidate']}: {exc}")
+                   summary=f"Could not send joining dates to {n['candidate']}: {exc}",
+                   summary_key="autopilot.sum.joining_dates_failed", summary_vars={"candidate": n["candidate"], "error": str(exc)[:400]})
             return "failed"
         record(db, tenant, run, agent="offer", action="joining_dates_rule", outcome="decided", rule_key="autopilot.rules.joining_dates_auto",
-               entity_type="application", entity_id=application.id, summary=f"Emailed {n['candidate']} three joining dates: {', '.join(dates)}.")
+               entity_type="application", entity_id=application.id, summary=f"Emailed {n['candidate']} three joining dates: {', '.join(dates)}.",
+               summary_key="autopilot.sum.joining_dates_sent", summary_vars={"candidate": n["candidate"], "dates": ", ".join(dates)})
         return "decided"
     if waiting_card(db, tenant, "agent_joining_dates", application.id):
         return None  # bgv_report already called this agent; the bgv_passed event calls it again
     c = card(db, tenant, kind="agent_joining_dates", by_agent="offer", title=f"Offer joining dates to {n['candidate']}",
              payload={**n, "dates": dates, "note": None}, permission="recruitment.offer.edit", entity_type="application", entity_id=application.id)
     record(db, tenant, run, agent="offer", action="propose_joining_dates", outcome="proposed", entity_type="application", entity_id=application.id,
-           summary=f"BGV passed for {n['candidate']}; proposed joining dates {', '.join(dates)} for HR to send.", details={"card_id": str(c.id)})
+           summary=f"BGV passed for {n['candidate']}; proposed joining dates {', '.join(dates)} for HR to send.", details={"card_id": str(c.id)},
+           summary_key="autopilot.sum.propose_joining_dates", summary_vars={"candidate": n["candidate"], "dates": ", ".join(dates)})
     return "proposed"
 
 

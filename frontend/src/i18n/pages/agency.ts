@@ -103,6 +103,8 @@ export const en = {
 };
 
 export const hi: Partial<Record<keyof typeof en, string>> = {
+  "agencies.paused": "{agency} रोकी गई है। वे नए उम्मीदवार नहीं भेज सकते।",
+  "agencies.resumed": "{agency} फिर से उम्मीदवार भेज सकती है।",
   "agency.common.loading": "लोड हो रहा है…",
   "agency.common.cancel": "रद्द करें",
   "agency.portal.title": "एजेंसी पोर्टल",
@@ -203,6 +205,8 @@ export const hi: Partial<Record<keyof typeof en, string>> = {
 };
 
 export const ta: Partial<Record<keyof typeof en, string>> = {
+  "agencies.paused": "{agency} இடைநிறுத்தப்பட்டது. அவர்கள் புதிய விண்ணப்பதாரர்களை அனுப்ப முடியாது.",
+  "agencies.resumed": "{agency} மீண்டும் விண்ணப்பதாரர்களை அனுப்பலாம்.",
   "agency.common.loading": "ஏற்றுகிறது…",
   "agency.common.cancel": "ரத்து செய்",
   "agency.portal.title": "நிறுவன போர்டல்",

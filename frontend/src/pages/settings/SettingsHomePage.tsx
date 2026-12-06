@@ -14,7 +14,8 @@ import { platformSettingsApi, type SettingDefinition } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
 import { ROLE_MATRIX } from "../../auth/roles";
 import { useMeBootstrap } from "../../bootstrap/MeBootstrapContext";
-import { useT } from "../../i18n";
+import { tOr, useT } from "../../i18n";
+import { settingAffects, settingName } from "../../components/PlatformSettingsPanel";
 import { LEGACY, pageForSetting, visibleCategories } from "../../settings/catalog";
 import { Emoji, PageHeader } from "../../ui-kit";
 
@@ -51,11 +52,11 @@ export default function SettingsHomePage() {
 
   const needle = norm(q.trim());
   const pageHits = needle
-    ? cats.flatMap((c) => c.pages.map((p) => ({ c, p, text: norm(`${t(`settingsHome.cat.${c.id}`)} ${t(`settingsHome.page.${c.id}.${p.id}`)} ${p.keywords ?? ""}`) })))
+    ? cats.flatMap((c) => c.pages.map((p) => ({ c, p, text: norm(`${t(`settingsHome.cat.${c.id}`)} ${t(`settingsHome.page.${c.id}.${p.id}`)} ${p.keywords ?? ""} ${tOr(`settingsKeywords.${c.id}.${p.id}`, "")}`) })))
         .filter((h) => h.text.includes(needle)).slice(0, 12)
     : [];
   const settingHits = needle.length >= 3
-    ? defs.filter((d) => norm(`${d.help ?? ""} ${d.affects ?? ""}`).includes(needle)).slice(0, 10)
+    ? defs.filter((d) => norm(`${d.help ?? ""} ${d.affects ?? ""} ${settingName(d)} ${settingAffects(d)}`).includes(needle)).slice(0, 10)
     : [];
 
   return (
@@ -90,8 +91,8 @@ export default function SettingsHomePage() {
               <Typography sx={{ px: 1.5, pt: 1, fontWeight: 800, fontSize: 13, color: f.muted }}>{t("settingsHome.search_settings")}</Typography>
               {settingHits.map((d) => (
                 <CardActionArea key={d.key} component={RouterLink} to={`/settings/${pageForSetting(d.key, cats)}?q=${encodeURIComponent(q.trim())}`} sx={{ p: 1.5, borderRadius: "12px" }}>
-                  <Typography sx={{ fontWeight: 600 }}>{d.help}</Typography>
-                  {d.affects && <Typography sx={{ color: f.muted, fontSize: 13 }}>{d.affects}</Typography>}
+                  <Typography sx={{ fontWeight: 600 }}>{settingName(d)}</Typography>
+                  {d.affects && <Typography sx={{ color: f.muted, fontSize: 13 }}>{settingAffects(d)}</Typography>}
                 </CardActionArea>
               ))}
             </Card>

@@ -42,7 +42,10 @@ def items_for(db: Session, tenant: TenantContext, user: User) -> list[dict]:
             continue
         if s.kind in ("interview_declined", "interview_reschedule", "interviewer_link"):  # Part 20.4
             pid = (s.payload_json or {}).get("interview_id")
+            pl = s.payload_json or {}
+            link = s.kind == "interviewer_link" and pl.get("email")
             out.append({"kind": "todo", "id": str(s.id), "title": s.title,
+                        **({"title_i18n": "inbox.title.link_interviewer", "title_vars": {"name": pl.get("name") or pl["email"], "email": pl["email"]}} if link else {}),
                         "subtitle": "interviewer can't make it" if s.kind == "interview_declined" else ("new time asked" if s.kind == "interview_reschedule" else "interviewers"),
                         "due_at": None, "path": f"/interviews/dashboard?interview={pid}" if pid else "/interviews/interviewers", "actions": ["open"]})
             continue
@@ -75,11 +78,11 @@ def items_for(db: Session, tenant: TenantContext, user: User) -> list[dict]:
     from app.platform.iam.authz import has_permission
 
     for x in self_service.team_exits(db, tenant, user):
-        out.append({"kind": "todo", "id": x["id"], "title": f"Approve the resignation of {x['employee_name']}", "subtitle": "your team - then HR confirms the last day",
+        out.append({"kind": "todo", "id": x["id"], "title": f"Approve the resignation of {x['employee_name']}", "title_i18n": "inbox.title.approve_resignation", "title_vars": {"name": x["employee_name"]}, "subtitle": "your team - then HR confirms the last day",
                     "due_at": None, "path": f"/exits?approve={x['id']}", "actions": ["open"]})
     if has_permission(db, tenant, user, "core_hr.employee.edit"):
         for r in self_service.pending_requests(db, tenant):
-            out.append({"kind": "todo", "id": r["id"], "title": f"Profile change: {r['employee_name']}", "subtitle": ", ".join(k.replace("_", " ") for k in r["changes"]),
+            out.append({"kind": "todo", "id": r["id"], "title": f"Profile change: {r['employee_name']}", "title_i18n": "inbox.title.profile_change", "title_vars": {"name": r["employee_name"]}, "subtitle": ", ".join(k.replace("_", " ") for k in r["changes"]),
                         "due_at": None, "path": f"/employees/{r['employee_id']}?change={r['id']}", "actions": ["open"]})
 
     me = my_employee_id(db, tenant, user)
@@ -87,7 +90,7 @@ def items_for(db: Session, tenant: TenantContext, user: User) -> list[dict]:
         from app.models.performance import Review
 
         for review in db.query(Review).filter(Review.tenant_id == tenant.tenant_id, Review.reviewer_employee_id == me, Review.status != "submitted").all():
-            out.append({"kind": "review", "id": str(review.id), "title": f"Write {review.stage} review", "subtitle": "performance review", "due_at": None,
+            out.append({"kind": "review", "id": str(review.id), "title": f"Write {review.stage} review", "title_i18n": f"inbox.title.write_review.{review.stage}", "subtitle": "performance review", "due_at": None,
                         "path": f"/settings#performance?review={review.id}", "actions": ["open"]})
     for item in db.query(ClearanceItem).filter(ClearanceItem.tenant_id == tenant.tenant_id, ClearanceItem.owner_user_id == user.id,
                                                ClearanceItem.status.in_(CLEARANCE_OPEN)).all():  # feat 2026-10-06: actionable exit checklist

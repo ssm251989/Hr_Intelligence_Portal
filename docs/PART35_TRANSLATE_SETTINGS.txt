@@ -1,0 +1,35 @@
+PART 35 - SETTINGS NAMES AND DESCRIPTIONS IN HINDI AND TAMIL (2026-11-24)
+Today each setting's name and description come from backend/app/platform/settings/help_catalog.py in English only
+(Part 31 left this). The Settings screens must read fully in EN / HI / TA.
+Repo: hr-portal-work, remote `portal`, branch kishore/part-35.
+
+STANDING RULES (same for Parts 33-38)
+- First message: `git status`, `git log --oneline -5`; quote the output.
+- One branch per part from the latest KG-Development:
+  git checkout KG-Development && git pull portal KG-Development && git checkout -b kishore/part-35
+- All mail goes to Mailpit, never a real email. Start Mailpit only when a step sends mail.
+- Memory is short on this PC: run backend tests file by file or in batches of ~10 files; never two heavy jobs at once.
+- Never commit secrets, real candidate data or a private key. The repo is PUBLIC.
+- Agents call the same service functions the screens use; decisions about a person stay cards.
+- Keep ai.provider = anthropic. Commit per block "part-35.N: <block>". Push the branch, give the user the pull
+  request link (base KG-Development) with a short description. Do not merge.
+- Order (owner, 2026-11-24): 33 -> 34 -> 35 -> 36 -> 37 -> 38. Finish one part before starting the next.
+
+35.1 Give every setting a translation key: help_catalog entries get help_i18n_key / affects_i18n_key
+     ("settingHelp.<key>" / "settingAffects.<key>"); the API keeps returning the English text as fallback.
+35.2 New frontend bundle src/i18n/pages/settingHelp.ts with EN (generated from help_catalog.py by a script, so the two
+     never drift) + HI + TA for all ~212 settings. Plain, short HR words; keep product names (DocuSign, Bedrock) and
+     units as they are. Have a second pass check every HI/TA line reads naturally and matches the English meaning.
+35.3 Settings panels show the translated name / description / "Changes: ..." line; a setting with no help text gets
+     a translated readable name, never a key-made name like "Undo hours".
+35.4 Also translate: "(revert to vN)" marker as shown on screen (keep the stored value English), the history date
+     (company date format via formatDateTime), group names, and the Settings catalog search keywords (so searching
+     "लोगो" or "லோகோ" finds Branding).
+35.4b Permission names (owner, 2026-12-05, from the Part 34 click crawl): Settings > Roles > "Edit permissions" labels
+     each box with its permission code (e.g. "screening.view") because permissions have no friendly names. Give all
+     ~220 permissions a friendly name in EN / HI / TA ("permission.<code>" keys; EN generated from the permission
+     registry by the same kind of script, so the two never drift). The code stays visible as small grey text for
+     admins who know it. Part 34 leaves the codes as they are.
+35.5 Checks: i18n-check passes; a script check that every registered setting has EN/HI/TA; the Part 34 language
+     crawl on Settings shows no English left (except product names). Screenshots in docs/ui/PART35.md.
+35.6 FINISH: tests, npm run build, commit, push, pull request link.

@@ -35,7 +35,6 @@ import { useT } from "../i18n";
 import Emoji from "../ui-kit/Emoji";
 import { useFresh } from "./candidates/stages";
 
-const STEPS = ["Select Source", "Configure", "Import & Review", "Complete"];
 // Part 15.4 page look (StepForm style): one emoji + translated title per step.
 const STEP_META = [
   { emoji: "compass", key: "candidates.import.step_source" },
@@ -43,6 +42,8 @@ const STEP_META = [
   { emoji: "eyes", key: "candidates.import.step_review" },
   { emoji: "party", key: "candidates.import.step_done" },
 ];
+// Part 35: the dialog's stepper uses the same translated step names
+const STEPS = STEP_META.map((meta) => meta.key);
 
 // "manual" is the existing single-resume-upload flow elsewhere in the app, not a bulk
 // import source -- excluded here on purpose. Icon/color for the five named platforms come
@@ -140,7 +141,7 @@ export default function ImportCandidatesWizard({ open, onClose, onImported, init
     setStepError(null);
     if (activeStep === 0) {
       if (!selectedSource) {
-        setStepError("Choose a source to continue");
+        setStepError(t("importWizard.choose_source"));
         return;
       }
       setActiveStep(1);
@@ -149,12 +150,12 @@ export default function ImportCandidatesWizard({ open, onClose, onImported, init
     if (activeStep === 1) {
       if (selectedSource === "local_import") {
         if (!readyRoot.trim() || !alreadyRoot.trim()) {
-          setStepError("Both folder paths are required");
+          setStepError(t("importWizard.paths_required"));
           return;
         }
         const interval = Number(scanIntervalMinutes);
         if (!Number.isFinite(interval) || interval < 5 || interval > 1440) {
-          setStepError("Scan interval must be between 5 and 1440 minutes");
+          setStepError(t("importWizard.interval_range"));
           return;
         }
         setSavingLocalImportSettings(true);
@@ -167,7 +168,7 @@ export default function ImportCandidatesWizard({ open, onClose, onImported, init
           setLocalImportSaveResult(result);
           setActiveStep(2);
         } catch (err) {
-          setStepError(extractErrorMessage(err, "Failed to save local-import folder settings"));
+          setStepError(extractErrorMessage(err, t("importWizard.save_failed")));
         } finally {
           setSavingLocalImportSettings(false);
         }
@@ -257,14 +258,13 @@ export default function ImportCandidatesWizard({ open, onClose, onImported, init
       return (
         <Stack spacing={2} mt={2}>
           <Alert severity="success">
-            Career Portal is already connected -- it's your own live application pipeline. Candidates who apply via
-            your published job postings are created automatically; there's nothing to configure here.
+            {t("importWizard.portal_connected")}
           </Alert>
           <Typography variant="body2" color="text.secondary">
             {careerPortalCount == null ? (
               <CircularProgress size={14} sx={{ mr: 1 }} />
             ) : (
-              `${careerPortalCount} candidate${careerPortalCount === 1 ? "" : "s"} sourced via Career Portal so far.`
+              t("importWizard.portal_count", { count: careerPortalCount })
             )}
           </Typography>
         </Stack>
@@ -276,23 +276,20 @@ export default function ImportCandidatesWizard({ open, onClose, onImported, init
     return (
       <Stack spacing={2} mt={2}>
         <Typography variant="body2" color="text.secondary">
-          Configure the two folders on the server that automatic local import scans, and how often it scans them. A
-          subfolder named after each published job is created under both -- drop a resume into the matching job's
-          folder under "Ready to Upload," and it's picked up, parsed, screened, and linked to that exact job
-          automatically on the next scan. Processed files move into the same-named folder under "Already Uploaded."
+          {t("importWizard.local_intro")}
         </Typography>
         {loadingLocalImportSettings ? (
           <Stack direction="row" alignItems="center" spacing={1}>
             <CircularProgress size={16} />
             <Typography variant="body2" color="text.secondary">
-              Loading current configuration...
+              {t("importWizard.loading")}
             </Typography>
           </Stack>
         ) : (
           <>
             <TextField
-              label="Ready to Upload root path"
-              placeholder="e.g. /srv/hr-automation/ready-to-upload"
+              label={t("importWizard.ready_path")}
+              placeholder={t("importWizard.example", { value: "/srv/hr-automation/ready-to-upload" })}
               required
               fullWidth
               value={readyRoot}
@@ -300,8 +297,8 @@ export default function ImportCandidatesWizard({ open, onClose, onImported, init
               slotProps={{ input: { startAdornment: <FolderOutlinedIcon fontSize="small" sx={{ mr: 1, color: "text.secondary" }} /> } }}
             />
             <TextField
-              label="Already Uploaded root path"
-              placeholder="e.g. /srv/hr-automation/already-uploaded"
+              label={t("importWizard.already_path")}
+              placeholder={t("importWizard.example", { value: "/srv/hr-automation/already-uploaded" })}
               required
               fullWidth
               value={alreadyRoot}
@@ -309,17 +306,17 @@ export default function ImportCandidatesWizard({ open, onClose, onImported, init
               slotProps={{ input: { startAdornment: <FolderOutlinedIcon fontSize="small" sx={{ mr: 1, color: "text.secondary" }} /> } }}
             />
             <TextField
-              label="Scan interval (minutes)"
+              label={t("importWizard.interval")}
               type="number"
               required
               fullWidth
               value={scanIntervalMinutes}
               onChange={(e) => setScanIntervalMinutes(e.target.value)}
               slotProps={{ htmlInput: { min: 5, max: 1440 } }}
-              helperText="How often the server checks these folders for new resumes. Between 5 and 1440 minutes (24 hours)."
+              helperText={t("importWizard.interval_hint")}
             />
             <Typography variant="caption" color="text.secondary">
-              These are absolute paths on the server machine running this app, not your own computer.
+              {t("importWizard.server_paths")}
             </Typography>
           </>
         )}
@@ -332,32 +329,30 @@ export default function ImportCandidatesWizard({ open, onClose, onImported, init
     if (selectedSource === "career_portal") {
       return (
         <Alert severity="info" sx={{ mt: 2 }}>
-          Nothing to review -- Career Portal imports continuously as applications come in. Visit the Candidates List
-          and filter by Source: Career Portal to see them.
+          {t("importWizard.portal_review")}
         </Alert>
       );
     }
     // local_import -- the save+sync already happened in handleNext; this just reports it.
     return (
       <Stack spacing={2} mt={2}>
-        <Alert severity="success">Folder settings saved.</Alert>
+        <Alert severity="success">{t("importWizard.saved")}</Alert>
         <Stack spacing={0.5}>
           <Typography variant="body2">
-            <strong>Ready to Upload:</strong> {localImportSaveResult?.ready_to_upload_root}
+            <strong>{t("importWizard.ready_label")}</strong> {localImportSaveResult?.ready_to_upload_root}
           </Typography>
           <Typography variant="body2">
-            <strong>Already Uploaded:</strong> {localImportSaveResult?.already_uploaded_root}
+            <strong>{t("importWizard.already_label")}</strong> {localImportSaveResult?.already_uploaded_root}
           </Typography>
           <Typography variant="body2">
-            <strong>Scan interval:</strong> every {localImportSaveResult?.scan_interval_minutes} minutes
+            <strong>{t("importWizard.interval_label")}</strong> {t("importWizard.every_minutes", { count: localImportSaveResult?.scan_interval_minutes ?? 0 })}
           </Typography>
         </Stack>
         <Typography variant="body2" color="text.secondary">
-          {localImportSaveResult?.folders_created ?? 0} job folder
-          {(localImportSaveResult?.folders_created ?? 0) === 1 ? "" : "s"} created across both roots, for{" "}
-          {localImportSaveResult?.jobs_considered ?? 0} currently published/ready-for-publishing job
-          {(localImportSaveResult?.jobs_considered ?? 0) === 1 ? "" : "s"}. This also runs automatically at the start
-          of every scheduled scan, so a job published later gets its folders too.
+          {t("importWizard.folders_summary", {
+            folders: t("importWizard.folders", { count: localImportSaveResult?.folders_created ?? 0 }),
+            jobs: t("importWizard.jobs", { count: localImportSaveResult?.jobs_considered ?? 0 }),
+          })}
         </Typography>
       </Stack>
     );
@@ -368,9 +363,9 @@ export default function ImportCandidatesWizard({ open, onClose, onImported, init
       return (
         <Stack spacing={2} mt={2} alignItems="center" textAlign="center" py={2}>
           <CheckCircleOutlineIcon color="success" sx={{ fontSize: 48 }} />
-          <Typography variant="h6">{candidateSourceLabel(selectedSource)} isn't available yet</Typography>
+          <Typography variant="h6">{t("importWizard.not_available", { source: candidateSourceLabel(selectedSource) })}</Typography>
           <Typography variant="body2" color="text.secondary">
-            Check back once this source is connected.
+            {t("importWizard.check_back")}
           </Typography>
         </Stack>
       );
@@ -379,10 +374,9 @@ export default function ImportCandidatesWizard({ open, onClose, onImported, init
       return (
         <Stack spacing={2} mt={2} alignItems="center" textAlign="center" py={2}>
           <CheckCircleOutlineIcon color="success" sx={{ fontSize: 48 }} />
-          <Typography variant="h6">Local import configured</Typography>
+          <Typography variant="h6">{t("importWizard.local_done")}</Typography>
           <Typography variant="body2" color="text.secondary">
-            Drop resumes into the matching job's folder under "Ready to Upload." They'll be picked up automatically
-            within {localImportSaveResult?.scan_interval_minutes ?? 30} minutes -- no need to keep this dialog open.
+            {t("importWizard.local_done_hint", { minutes: localImportSaveResult?.scan_interval_minutes ?? 30 })}
           </Typography>
         </Stack>
       );
@@ -390,9 +384,9 @@ export default function ImportCandidatesWizard({ open, onClose, onImported, init
     return (
       <Stack spacing={2} mt={2} alignItems="center" textAlign="center" py={2}>
         <CheckCircleOutlineIcon color="success" sx={{ fontSize: 48 }} />
-        <Typography variant="h6">Import complete</Typography>
+        <Typography variant="h6">{t("importWizard.complete")}</Typography>
         <Typography variant="body2" color="text.secondary">
-          The Candidates List has been refreshed with the latest data.
+          {t("importWizard.complete_hint")}
         </Typography>
       </Stack>
     );
@@ -482,12 +476,12 @@ export default function ImportCandidatesWizard({ open, onClose, onImported, init
 
   return (
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="md">
-      <DialogTitle>Import from Source</DialogTitle>
+      <DialogTitle>{t("importWizard.title")}</DialogTitle>
       <DialogContent>
         <Stepper activeStep={activeStep} sx={{ mt: 1, mb: 1 }}>
           {STEPS.map((label) => (
             <Step key={label}>
-              <StepLabel>{label}</StepLabel>
+              <StepLabel>{t(label)}</StepLabel>
             </Step>
           ))}
         </Stepper>

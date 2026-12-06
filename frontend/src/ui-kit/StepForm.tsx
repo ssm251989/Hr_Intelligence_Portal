@@ -8,6 +8,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 
 import { useAutosaveDraft } from "../hooks/useAutosaveDraft";
+import { useT } from "../i18n";
 import Emoji from "./Emoji";
 
 export interface FormStep<T> {
@@ -24,7 +25,7 @@ export interface FormStep<T> {
 // Part 15 C: long forms become steps with a progress bar and autosave (server-side draft,
 // so it follows the user across devices -- Part 14 useAutosaveDraft).
 export default function StepForm<T extends Record<string, unknown>>({
-  formKey, entityRef = "", steps, initial, onSubmit, submitLabel = "Finish",
+  formKey, entityRef = "", steps, initial, onSubmit, submitLabel,
 }: {
   formKey: string;
   entityRef?: string;
@@ -34,6 +35,7 @@ export default function StepForm<T extends Record<string, unknown>>({
   submitLabel?: string;
 }) {
   const t = useTheme().palette.fresh;
+  const tr = useT();
   const [value, setValue] = useState<T>(initial);
   const [index, setIndex] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
@@ -65,13 +67,13 @@ export default function StepForm<T extends Record<string, unknown>>({
   return (
     <Card sx={{ p: { xs: 2, sm: 3 } }}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-        <Typography sx={{ fontWeight: 700 }}>Step {index + 1} of {steps.length}</Typography>
+        <Typography sx={{ fontWeight: 700 }}>{tr("stepForm.step_of", { n: index + 1, total: steps.length })}</Typography>
         <Typography sx={{ fontSize: 12, color: t.muted }} aria-live="polite">
-          {savedAt ? `Saved ${new Date(savedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : restored ? "Draft restored" : "Saves as you type"}
+          {savedAt ? tr("stepForm.saved_at", { time: new Date(savedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) }) : restored ? tr("stepForm.restored") : tr("stepForm.autosave")}
         </Typography>
       </Stack>
-      <LinearProgress variant="determinate" value={pct} aria-label={`${pct}% done`} />
-      <Stack direction="row" spacing={1} sx={{ mt: 2, flexWrap: "wrap", rowGap: 1 }} role="list" aria-label="Steps">
+      <LinearProgress variant="determinate" value={pct} aria-label={tr("stepForm.pct_done", { pct })} />
+      <Stack direction="row" spacing={1} sx={{ mt: 2, flexWrap: "wrap", rowGap: 1 }} role="list" aria-label={tr("stepForm.steps")}>
         {steps.map((s, i) => (
           <Box key={s.key} role="listitem" aria-current={i === index ? "step" : undefined}
             sx={{ display: "inline-flex", alignItems: "center", gap: 0.75, px: 1.25, py: 0.5, borderRadius: 999, fontSize: 12, fontWeight: 700,
@@ -87,8 +89,8 @@ export default function StepForm<T extends Record<string, unknown>>({
         {problem && <Typography role="alert" sx={{ mt: 2, color: t.coral, fontWeight: 600 }}>{problem}</Typography>}
       </Box>
       <Stack direction="row" spacing={1} justifyContent="flex-end" sx={{ mt: 3 }}>
-        {index > 0 && <Button variant="outlined" onClick={() => setIndex(index - 1)}>Back</Button>}
-        <Button variant="contained" onClick={next} disabled={busy}>{last ? submitLabel : "Next"}</Button>
+        {index > 0 && <Button variant="outlined" onClick={() => setIndex(index - 1)}>{tr("action.back")}</Button>}
+        <Button variant="contained" onClick={next} disabled={busy}>{last ? submitLabel ?? tr("stepForm.finish") : tr("action.next")}</Button>
       </Stack>
     </Card>
   );

@@ -17,7 +17,9 @@ import { employeesApi, type EmployeeFacets, type EmployeeProfile, type EmployeeR
 import { AccountChip, CompanyEmail, EditEmployeeDialog, EmpStatusChip, GiveAssetDialog } from "../../components/employees/EmployeeDialogs";
 import { employeeActionsRegistry } from "../../components/employees/registry";
 import ChangeRequestsCard from "../../components/employees/ChangeRequestsCard";
-import { useT } from "../../i18n";
+import { tOr, useT } from "../../i18n";
+import { auditActionLabel } from "../../i18n/serverText";
+import { roleLabel } from "../../i18n/roleNames";
 import { EmptyState, FriendlyError, StatusChip, UserAvatar } from "../../ui-kit";
 import { formatDate, formatDateTime } from "../../utils/datetime";
 
@@ -126,8 +128,8 @@ export default function EmployeeProfilePage() {
             <Typography sx={{ fontWeight: 700 }}>{t("emp.bank_id")}</Typography>
             <Typography sx={{ fontSize: 13, color: f.muted, mt: -1.5 }}>{t("emp.bank_id_hint")}</Typography>
             <Box sx={grid}>
-              <Field label="PAN" value={p.personal.pan} />
-              <Field label="Aadhaar" value={p.personal.aadhaar} />
+              <Field label={t("people.sensitive.pan")} value={p.personal.pan} />
+              <Field label={t("people.sensitive.aadhaar")} value={p.personal.aadhaar} />
               <Field label={t("emp.bank")} value={p.personal.bank_account} />
             </Box>
             {p.personal.emergency_contacts.length > 0 && (
@@ -155,7 +157,7 @@ export default function EmployeeProfilePage() {
             <Field label={t("emp.notice_days")} value={p.job.notice_period_days != null ? t("emp.days", { n: p.job.notice_period_days }) : null} />
             <Field label={t("emp.col.email")} value={<CompanyEmail email={p.company_email} test={p.company_email_test} />} />
             <Field label={t("emp.login")} value={p.login} />
-            <Field label={t("emp.col.roles")} value={p.roles.join(", ")} />
+            <Field label={t("emp.col.roles")} value={p.roles.map(roleLabel).join(", ")} />
             {p.exited_on && <Field label={t("emp.exited_on")} value={fmtDate(p.exited_on)} />}
             {p.rehire_eligible !== null && <Field label={t("emp.rehire")} value={p.rehire_eligible ? t("emp.yes") : t("emp.no")} />}
           </Box>
@@ -181,7 +183,7 @@ export default function EmployeeProfilePage() {
                 sx={{ p: 1.25, borderRadius: "10px", bgcolor: f.surface2, border: `1px solid ${f.line}`, opacity: a.returned_on ? 0.65 : 1 }}>
                 <Typography sx={{ flex: 1, fontWeight: 600 }}>{`${a.tag} - ${a.name}`}</Typography>
                 <Typography sx={{ fontSize: 12, color: f.muted }}>
-                  {a.returned_on ? t("emp.asset.returned_on", { date: fmtDate(a.returned_on), condition: a.condition ?? "" }) : t("emp.asset.given_on", { date: fmtDate(a.given_on) })}
+                  {a.returned_on ? t("emp.asset.returned_on", { date: fmtDate(a.returned_on), condition: a.condition ? tOr(`assets.cond.${a.condition}`, a.condition) : "" }) : t("emp.asset.given_on", { date: fmtDate(a.given_on) })}
                 </Typography>
                 {!a.returned_on && p.can_edit && (
                   <Button size="small" onClick={async () => {
@@ -198,7 +200,7 @@ export default function EmployeeProfilePage() {
             {p.history.map((h, i) => (
               <Stack key={i} direction="row" spacing={1.5} sx={{ py: 0.75, borderBottom: `1px solid ${f.line}` }}>
                 <Typography sx={{ fontSize: 12, color: f.muted, minWidth: 150 }}>{h.at ? formatDateTime(h.at) : ""}</Typography>
-                <Typography sx={{ fontSize: 14, flex: 1 }}>{h.action.replace(/_/g, " ")}</Typography>
+                <Typography sx={{ fontSize: 14, flex: 1 }}>{auditActionLabel(h.action)}</Typography>
                 <Typography sx={{ fontSize: 12, color: f.muted }}>{h.actor}</Typography>
               </Stack>
             ))}

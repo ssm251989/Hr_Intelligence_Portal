@@ -42,7 +42,7 @@ import { ROLE_MATRIX } from "../auth/roles";
 import { useT } from "../i18n";
 import { EmptyState, FriendlyError, PageHeader, StatusChip } from "../ui-kit";
 import { downloadCsv } from "../utils/csv";
-import { matchScoreDisplay } from "../utils/screeningScore";
+import { matchScoreDisplay, screeningRemarksText } from "../utils/screeningScore";
 import { formatDate } from "../utils/datetime";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -507,8 +507,8 @@ export default function ScreeningListPage() {
                       {show("remarks") && (
                         <TableCell sx={{ maxWidth: 220 }}>
                           {row.interview_remarks ? (
-                            <Tooltip title={row.interview_remarks}>
-                              <Typography variant="body2" noWrap>{row.interview_remarks}</Typography>
+                            <Tooltip title={screeningRemarksText(row.interview_remarks, t)}>
+                              <Typography variant="body2" noWrap>{screeningRemarksText(row.interview_remarks, t)}</Typography>
                             </Tooltip>
                           ) : (
                             "—"

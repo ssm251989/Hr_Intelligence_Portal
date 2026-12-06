@@ -103,7 +103,8 @@ def run(db: Session, tenant, run_: Run, now: Optional[datetime] = None) -> int:
         text = compose(db, tenant, user, f)
         row = record(db, tenant, run_, agent="briefing", action="daily_briefing", outcome="done", entity_type="user", entity_id=user.id,
                      summary=f"Morning briefing for {user.email}: {f['approvals_count']} approval(s), {len(f['escalated'])} stuck item(s).",
-                     details={"text": text, "facts": f})
+                     details={"text": text, "facts": f}, summary_key="autopilot.sum.briefing",
+                     summary_vars={"email": user.email, "count": f["approvals_count"], "stuck": len(f["escalated"])})
         notify(db, tenant, [user.email], f"Your HR briefing: {f['approvals_count']} approval(s) waiting, {len(f['escalated'])} stuck item(s), "
                                          f"{f['interviews_today']} interview(s) today.", f"/autopilot?briefing={row.id}", entity_type="user", entity_id=user.id)
         if setting(db, tenant, "autopilot.briefing.email"):

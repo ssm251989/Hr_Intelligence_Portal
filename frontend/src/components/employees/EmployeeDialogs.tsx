@@ -48,7 +48,7 @@ export function CompanyEmail({ email, test }: { email: string | null; test: bool
       {email}
       {test && (
         <Tooltip title={t("emp.test_chip_hint")}>
-          <Chip size="small" label="TEST" sx={{ height: 18, fontSize: 10, fontWeight: 800, bgcolor: "action.selected", color: "text.secondary" }} />
+          <Chip size="small" label={t("empDialogs.test_chip")} sx={{ height: 18, fontSize: 10, fontWeight: 800, bgcolor: "action.selected", color: "text.secondary" }} />
         </Tooltip>
       )}
     </span>

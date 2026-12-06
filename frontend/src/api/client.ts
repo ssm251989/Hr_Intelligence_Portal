@@ -300,6 +300,8 @@ export interface SettingDefinition {
   requires_restart: boolean;
   help?: string | null;
   affects?: string | null;
+  affects_i18n_key?: string | null; // Part 35.1
+  group_i18n_key?: string | null; // Part 35.4
 }
 
 export interface SettingValueRow {
@@ -951,6 +953,7 @@ export interface PermissionRow {
   module: string;
   resource: string;
   action: string;
+  name?: string; // Part 35.4b: plain English from the server (fallback)
 }
 
 export interface RoleRow {
@@ -1645,6 +1648,9 @@ export interface SetupStep {
   skipped: boolean;
   skippable: boolean;
   detail: string;
+  /** Part 35: the detail in the person's language (i18n/pages/serverText.ts) and its values */
+  detail_key?: string;
+  detail_vars?: Record<string, unknown>;
   fix_path: string;
 }
 
@@ -1664,12 +1670,18 @@ export interface HealthIssue {
   action_label?: string;
   /** fix 2026-10-05: stable id used by "Ignore this" */
   key?: string;
+  /** Part 35: message / fix / action in the person's language ("<i18n>.message" ...) and their values */
+  i18n?: string;
+  vars?: Record<string, unknown>;
 }
 
 export interface InboxItem {
   kind: string;
   id: string;
   title: string;
+  /** Part 35: the title in the person's language when the server built it (i18n/pages/serverText.ts "inbox.title.*") */
+  title_i18n?: string;
+  title_vars?: Record<string, unknown>;
   subtitle: string;
   due_at: string | null;
   path: string;

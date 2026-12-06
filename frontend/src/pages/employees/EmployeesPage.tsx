@@ -28,6 +28,7 @@ import ListToolbar, { type ListColumn, type ListViewState } from "../../componen
 import { AccountChip, CompanyEmail, EditEmployeeDialog, EmpStatusChip, GiveAssetDialog } from "../../components/employees/EmployeeDialogs";
 import { employeeActionsRegistry } from "../../components/employees/registry";
 import { useT } from "../../i18n";
+import { roleLabel } from "../../i18n/roleNames";
 import { useMeBootstrap } from "../../bootstrap/MeBootstrapContext";
 import AssignRolesDialog from "../../components/employees/AssignRolesDialog";
 import { EmptyState, FriendlyError, PageHeader, UserAvatar } from "../../ui-kit";
@@ -96,7 +97,7 @@ export default function EmployeesPage() {
   const exportRows = items.map((r) => ({
     code: r.employee_code, name: r.name, designation: r.designation ?? "", department: r.department ?? "", manager: r.manager ?? "", location: r.location ?? "",
     joined: r.joined_on ?? "", exp_company: r.experience_company, exp_total: r.experience_total, email: r.company_email ?? "", phone: r.phone ?? "",
-    type: r.employment_type ? t(`emp.type.${r.employment_type}`) : "", status: t(`emp.status.${r.status}`), account: t(`emp.account.${r.app_account}`), roles: r.roles.join(", "),
+    type: r.employment_type ? t(`emp.type.${r.employment_type}`) : "", status: t(`emp.status.${r.status}`), account: t(`emp.account.${r.app_account}`), roles: r.roles.map(roleLabel).join(", "),
   }));
   const EXPORT_KEYS: Record<string, string> = { code: "employee_code", name: "name", designation: "designation", department: "department", manager: "manager",
     location: "location", joined: "joined_on", exp_company: "experience_company", exp_total: "experience_total", email: "company_email", phone: "phone",
@@ -157,7 +158,7 @@ export default function EmployeesPage() {
           </TextField>
           <TextField size="small" select label={t("emp.col.roles")} value={filters.role ?? ""} onChange={(e) => setFilter("role", e.target.value)} sx={{ minWidth: 140 }}>
             <MenuItem value="">{t("emp.any")}</MenuItem>
-            {(data?.facets.roles ?? []).map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
+            {(data?.facets.roles ?? []).map((r) => <MenuItem key={r} value={r}>{roleLabel(r)}</MenuItem>)}
           </TextField>
           <TextField size="small" type="date" label={t("emp.joined_from")} value={filters.joined_from ?? ""} onChange={(e) => setFilter("joined_from", e.target.value)} InputLabelProps={{ shrink: true }} />
           <TextField size="small" type="date" label={t("emp.joined_to")} value={filters.joined_to ?? ""} onChange={(e) => setFilter("joined_to", e.target.value)} InputLabelProps={{ shrink: true }} />
@@ -222,7 +223,7 @@ export default function EmployeesPage() {
                     {col("type") && <TableCell>{r.employment_type ? t(`emp.type.${r.employment_type}`) : "—"}</TableCell>}
                     {col("status") && <TableCell><EmpStatusChip status={r.status} /></TableCell>}
                     {col("account") && <TableCell><AccountChip account={r.app_account} /></TableCell>}
-                    {col("roles") && <TableCell sx={{ fontSize: 13 }}>{r.roles.join(", ") || "—"}</TableCell>}
+                    {col("roles") && <TableCell sx={{ fontSize: 13 }}>{r.roles.map(roleLabel).join(", ") || "—"}</TableCell>}
                     <TableCell padding="checkbox" onClick={(e) => e.stopPropagation()}>
                       <IconButton aria-label={t("emp.actions", { name: r.name })} onClick={(e) => setMenu({ anchor: e.currentTarget, row: r })}><MoreVertIcon /></IconButton>
                     </TableCell>

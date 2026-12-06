@@ -21,7 +21,8 @@ import MfaSettingsCard from "../components/MfaSettingsCard";
 import ExcelTrackerImport from "../components/interviews/ExcelTrackerImport";
 import PlatformSettingsPanel from "../components/PlatformSettingsPanel";
 import { useMeBootstrap } from "../bootstrap/MeBootstrapContext";
-import { LOCALES, useT } from "../i18n";
+import { LOCALES, tOr, useT } from "../i18n";
+import { auditActionLabel, issueText } from "../i18n/serverText";
 import { en as baseEn } from "../i18n/en";
 import { EmptyState, Emoji, FriendlyError, InfoTip, StatTile, StatusChip, humanise } from "../ui-kit";
 import { formatDateTime } from "../utils/datetime";
@@ -73,8 +74,8 @@ export function TwoStepPage() {
           {sent !== null ? (
             <Alert severity="success">{t("settingsHome.twostep.sent", { count: sent })}</Alert>
           ) : issue ? (
-            <Alert severity="warning" action={<Button variant="contained" size="small" onClick={invite}>{issue.action_label ?? t("settingsHome.twostep.invite")}</Button>}>
-              {issue.message}
+            <Alert severity="warning" action={<Button variant="contained" size="small" onClick={invite}>{issue.action_label ? issueText(issue, "action") : t("settingsHome.twostep.invite")}</Button>}>
+              {issueText(issue, "message")}
             </Alert>
           ) : (
             <Alert severity="success">{t("settingsHome.twostep.all_set")}</Alert>
@@ -327,16 +328,6 @@ export function StoragePage() {
 
 const AUDIT_GROUPS = ["scoring", "offers", "shortlisting", "settings", "candidates", "access"] as const;
 const AUDIT_PAGE = 50;
-// Actions with their own words in the bundles (autom.audit.action.<code>); others are humanised.
-const AUDIT_ACTIONS = new Set([
-  "scoring_rules_saved", "scoring_rules_cleared", "score_recalculated",
-  "offer_generated", "offer_sent", "offer_approved", "offer_signed", "salary_approval_decision", "salary_auto_decided",
-  "hr_shortlisting_decision", "shortlist_status_updated", "ai_auto_shortlisted", "auto_shortlist_undone",
-  "setting_changed", "place_fixed", "pool_created", "pool_updated", "pool_deleted", "shortlisting_rules_saved",
-  "candidate_removed", "candidate_restored", "candidate_deleted", "possible_duplicate", "added_from_talent_pool",
-  "agency_member_added", "agency_member_removed", "role_created", "role_updated", "user_invited", "reminder_sent",
-]);
-const AUDIT_ENTITIES = new Set(["application", "candidate", "job", "job_role", "offer", "setting", "user", "role", "agency", "interviewer_pool", "employee"]);
 
 interface AuditFilters { group: string; actor: string; since: string; until: string; action: string }
 const NO_AUDIT_FILTERS: AuditFilters = { group: "", actor: "", since: "", until: "", action: "" };
@@ -391,8 +382,8 @@ export function AuditLogPage() {
 
   const patch = (p: Partial<AuditFilters>) => setFilters((prev) => ({ ...prev, ...p }));
   const hasFilters = !sameFilters(filters, NO_AUDIT_FILTERS);
-  const whatText = (r: AuditLogRead) => (r.action ? (AUDIT_ACTIONS.has(r.action) ? t(`autom.audit.action.${r.action}`) : humanise(r.action)) : "—");
-  const recordText = (r: AuditLogRead) => (r.entity_type ? (AUDIT_ENTITIES.has(r.entity_type) ? t(`autom.audit.entity.${r.entity_type}`) : humanise(r.entity_type)) : "—");
+  const whatText = (r: AuditLogRead) => auditActionLabel(r.action);
+  const recordText = (r: AuditLogRead) => (r.entity_type ? tOr(`autom.audit.entity.${r.entity_type}`, humanise(r.entity_type)) : "—");
   const who = (r: AuditLogRead) => (!r.actor || r.actor === "system" ? t("settingsHome.audit.system") : r.actor);
   const total = data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / AUDIT_PAGE));

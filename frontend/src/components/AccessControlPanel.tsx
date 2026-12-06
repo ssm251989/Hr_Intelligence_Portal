@@ -23,7 +23,8 @@ import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
 
 import { extractErrorMessage, iamApi, usersApi, type PermissionRow, type RoleRow } from "../api/client";
-import { t as tr } from "../i18n";
+import { t as tr, tOr } from "../i18n";
+import { roleLabel } from "../i18n/roleNames";
 import type { UserRead } from "../api/types";
 
 // Part 5A (docs/HRMS_COMPLETE_SPEC.txt section 4's UI, scoped down the same way every
@@ -66,7 +67,7 @@ function RoleEditorDialog({ open, onClose, role, permissions, onSaved, onError }
       onSaved();
       onClose();
     } catch (err) {
-      onError(extractErrorMessage(err, "Failed to update role"));
+      onError(extractErrorMessage(err, tr("access.failed_update")));
     } finally {
       setSaving(false);
     }
@@ -74,12 +75,12 @@ function RoleEditorDialog({ open, onClose, role, permissions, onSaved, onError }
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{role?.name}</DialogTitle>
+      <DialogTitle>{roleLabel(role?.name)}</DialogTitle>
       <DialogContent>
         {modules.map((module) => (
           <Box key={module} mb={2}>
-            <Typography variant="subtitle2" textTransform="capitalize" mb={0.5}>
-              {module}
+            <Typography variant="subtitle2" mb={0.5}>
+              {tOr(`permissionModule.${module}`, module)}
             </Typography>
             <Stack>
               {permissions
@@ -88,7 +89,15 @@ function RoleEditorDialog({ open, onClose, role, permissions, onSaved, onError }
                   <FormControlLabel
                     key={p.code}
                     control={<Checkbox size="small" checked={selected.has(p.code)} onChange={() => toggle(p.code)} />}
-                    label={`${p.resource}.${p.action}`}
+                    // Part 35.4b: the plain name in the person's language; the code stays as small grey text
+                    label={
+                      <span>
+                        {permissionName(p)}{" "}
+                        <Typography component="span" variant="caption" color="text.secondary" fontFamily="monospace" title={tr("access.code_hint", { code: p.code })}>
+                          {p.code}
+                        </Typography>
+                      </span>
+                    }
                   />
                 ))}
             </Stack>
@@ -96,9 +105,9 @@ function RoleEditorDialog({ open, onClose, role, permissions, onSaved, onError }
         ))}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{tr("access.cancel")}</Button>
         <Button variant="contained" onClick={handleSave} disabled={saving}>
-          {saving ? "Saving..." : "Save"}
+          {saving ? tr("access.saving") : tr("access.save")}
         </Button>
       </DialogActions>
     </Dialog>
@@ -119,7 +128,7 @@ function RolesTab() {
         setRoles(r);
         setPermissions(p);
       })
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load roles")))
+      .catch((err) => setError(extractErrorMessage(err, tr("access.failed_load"))))
       .finally(() => setLoading(false));
   };
 
@@ -137,15 +146,15 @@ function RolesTab() {
       ) : (
         <List dense disablePadding>
           {roles.map((r) => (
-            <ListItem key={r.id} divider secondaryAction={<Button size="small" onClick={() => setEditing(r)}>Edit permissions</Button>}>
+            <ListItem key={r.id} divider secondaryAction={<Button size="small" onClick={() => setEditing(r)}>{tr("access.edit_permissions")}</Button>}>
               <ListItemText
                 primary={
                   <Stack direction="row" spacing={1} alignItems="center">
-                    <Typography variant="body2">{r.name}</Typography>
-                    {r.is_system && <Chip label="system" size="small" variant="outlined" />}
+                    <Typography variant="body2">{roleLabel(r.name)}</Typography>
+                    {r.is_system && <Chip label={tr("access.system")} size="small" variant="outlined" />}
                   </Stack>
                 }
-                secondary={`${r.permissions.length} permission(s)`}
+                secondary={tr("access.permission_count", { count: r.permissions.length })}
               />
             </ListItem>
           ))}
@@ -170,14 +179,14 @@ function AssignmentsTab() {
         setUsers(u);
         setRoles(r);
       })
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load users/roles")));
+      .catch((err) => setError(extractErrorMessage(err, tr("access.failed_users"))));
   }, []);
 
   const loadAssignments = (userId: string) => {
     iamApi
       .roleAssignments(userId)
       .then(setAssignments)
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load role assignments")));
+      .catch((err) => setError(extractErrorMessage(err, tr("access.failed_assignments"))));
   };
 
   const handleSelectUser = (user: UserRead) => {
@@ -192,7 +201,7 @@ function AssignmentsTab() {
       loadAssignments(selectedUser.id);
       setRoleToAssign("");
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to assign role"));
+      setError(extractErrorMessage(err, tr("access.failed_assign")));
     }
   };
 
@@ -201,7 +210,7 @@ function AssignmentsTab() {
       await iamApi.deleteRoleAssignment(id);
       if (selectedUser) loadAssignments(selectedUser.id);
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to revoke role"));
+      setError(extractErrorMessage(err, tr("access.failed_revoke")));
     }
   };
 
@@ -215,7 +224,7 @@ function AssignmentsTab() {
       <Stack direction="row" spacing={3}>
         <Box flex={1}>
           <Typography variant="subtitle2" mb={1}>
-            Users
+            {tr("access.users")}
           </Typography>
           <List dense disablePadding sx={{ maxHeight: 320, overflow: "auto" }}>
             {users.map((u) => (
@@ -229,34 +238,34 @@ function AssignmentsTab() {
           {selectedUser ? (
             <>
               <Typography variant="subtitle2" mb={1}>
-                Roles for {selectedUser.email}
+                {tr("access.roles_for", { email: selectedUser.email })}
               </Typography>
               <Stack direction="row" spacing={1} mb={2}>
                 <Select size="small" value={roleToAssign} onChange={(e) => setRoleToAssign(e.target.value)} displayEmpty sx={{ minWidth: 200 }}>
                   <MenuItem value="">
-                    <em>Choose a role</em>
+                    <em>{tr("access.choose_role")}</em>
                   </MenuItem>
                   {roles.map((r) => (
                     <MenuItem key={r.id} value={r.id}>
-                      {r.name}
+                      {roleLabel(r.name)}
                     </MenuItem>
                   ))}
                 </Select>
                 <Button size="small" variant="contained" onClick={handleAssign} disabled={!roleToAssign}>
-                  Assign
+                  {tr("access.assign")}
                 </Button>
               </Stack>
               <List dense disablePadding>
                 {assignments.map((a) => (
-                  <ListItem key={a.id} divider secondaryAction={<Button size="small" onClick={() => handleRevoke(a.id)}>Revoke</Button>}>
-                    <ListItemText primary={roles.find((r) => r.id === a.role_id)?.name ?? a.role_id} secondary={tr("settings.access.applies_to", { what: a.scope_type.replace(/_/g, " ") })} />
+                  <ListItem key={a.id} divider secondaryAction={<Button size="small" onClick={() => handleRevoke(a.id)}>{tr("access.revoke")}</Button>}>
+                    <ListItemText primary={roleLabel(roles.find((r) => r.id === a.role_id)?.name ?? a.role_id)} secondary={tr("settings.access.applies_to", { what: a.scope_type.replace(/_/g, " ") })} />
                   </ListItem>
                 ))}
               </List>
             </>
           ) : (
             <Typography variant="body2" color="text.secondary">
-              Select a user to manage their roles.
+              {tr("access.pick_user")}
             </Typography>
           )}
         </Box>
@@ -281,15 +290,14 @@ function AccessReviewTab() {
       setRows(await iamApi.accessReview(permission));
       setError(null);
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to run access review"));
+      setError(extractErrorMessage(err, tr("access.failed_review")));
     }
   };
 
   return (
     <Box>
       <Typography variant="body2" color="text.secondary" mb={2}>
-        "Who can see salary / Aadhaar" -- pick a permission and see every user who
-        currently holds it.
+        {tr("access.review_intro")}
       </Typography>
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -299,22 +307,22 @@ function AccessReviewTab() {
       <Stack direction="row" spacing={1} mb={2}>
         <Select size="small" value={permission} onChange={(e) => setPermission(e.target.value)} displayEmpty sx={{ minWidth: 260 }}>
           <MenuItem value="">
-            <em>Choose a permission</em>
+            <em>{tr("access.choose_permission")}</em>
           </MenuItem>
           {permissions.map((p) => (
             <MenuItem key={p.code} value={p.code}>
-              {p.code}
+              {tOr(`permissionModule.${p.module}`, p.module)}: {permissionName(p)}
             </MenuItem>
           ))}
         </Select>
         <Button size="small" variant="contained" onClick={handleLookup} disabled={!permission}>
-          Look up
+          {tr("access.look_up")}
         </Button>
       </Stack>
       <List dense disablePadding>
         {rows.map((r) => (
           <ListItem key={r.user_id} divider>
-            <ListItemText primary={r.full_name || r.email} secondary={`${r.email} -- via ${r.role_names.join(", ")}`} />
+            <ListItemText primary={r.full_name || r.email} secondary={tr("access.via", { email: r.email, roles: r.role_names.map(roleLabel).join(", ") })} />
           </ListItem>
         ))}
       </List>
@@ -323,6 +331,12 @@ function AccessReviewTab() {
 }
 
 const TABS = ["Roles", "Assignments", "Access review"] as const;
+const TAB_LABEL: Record<(typeof TABS)[number], string> = { Roles: "access.tab.roles", Assignments: "access.tab.assignments", "Access review": "access.tab.review" };
+
+/** Part 35.4b: "recruitment.job.create" -> "Add jobs" in the person's language (falls back to the server's English name). */
+export function permissionName(p: PermissionRow): string {
+  return tOr(`permission.${p.code}`, p.name || p.code);
+}
 
 /** Part 16.3: `only` shows a single tab (one Settings sub-page) without the tab bar. */
 export default function AccessControlPanel({ only }: { only?: (typeof TABS)[number] } = {}) {
@@ -341,7 +355,7 @@ export default function AccessControlPanel({ only }: { only?: (typeof TABS)[numb
         </Typography>
         {!only && (<Tabs value={tab} onChange={(_e, value) => setTab(value)} sx={{ mb: 2 }}>
           {TABS.map((t) => (
-            <Tab key={t} label={t} value={t} />
+            <Tab key={t} label={tr(TAB_LABEL[t])} value={t} />
           ))}
         </Tabs>)}
         {tab === "Roles" && <RolesTab />}

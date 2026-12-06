@@ -103,6 +103,9 @@ export const en = {
 };
 
 export const hi: Partial<Record<keyof typeof en, string>> = {
+  "autopilot.approved": "मंज़ूर - एजेंट काम जारी रखेंगे।",
+  "autopilot.declined": "अस्वीकार किया।",
+  "autopilot.agent_help.scheduling": "शॉर्टलिस्ट के बाद इंटरव्यू के समय भेजता है; हाथ से शेड्यूल होने वाली नौकरियों के लिए उन्हें आपके लिए तैयार करता है।",
   "nav.autopilot": "HR एजेंट",
   "autopilot.title": "HR एजेंट",
   "autopilot.purpose": "आपके HR एजेंट भर्ती से विदाई तक काम चलाते हैं: स्क्रीनिंग, शेड्यूलिंग, फ़ॉलो-अप, रिपोर्ट पढ़ना और हर फ़ैसला तैयार करना। आप स्वीकृत करें; वे आगे बढ़ते हैं।",
@@ -203,6 +206,9 @@ export const hi: Partial<Record<keyof typeof en, string>> = {
 };
 
 export const ta: Partial<Record<keyof typeof en, string>> = {
+  "autopilot.approved": "ஒப்புதல் அளிக்கப்பட்டது - முகவர்கள் தொடர்வார்கள்.",
+  "autopilot.declined": "நிராகரிக்கப்பட்டது.",
+  "autopilot.agent_help.scheduling": "குறும்பட்டியலுக்குப் பின் நேர்காணல் நேரங்களை அனுப்பும்; கைமுறையாகத் திட்டமிடப்படும் பணிகளுக்கு அவற்றை உங்களுக்காகத் தயார் செய்யும்.",
   "nav.autopilot": "HR முகவர்கள்",
   "autopilot.title": "HR முகவர்கள்",
   "autopilot.purpose": "உங்கள் HR முகவர்கள் பணியமர்த்தல் முதல் வெளியேறுதல் வரை நடத்துகின்றனர்: தேர்வு, நேர ஒதுக்கீடு, பின்தொடர்தல், அறிக்கை வாசிப்பு, ஒவ்வொரு முடிவையும் தயாரித்தல். நீங்கள் ஒப்புதல் தாருங்கள்; அவர்கள் தொடர்கின்றனர்.",

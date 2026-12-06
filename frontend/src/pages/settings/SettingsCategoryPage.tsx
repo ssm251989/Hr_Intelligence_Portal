@@ -12,7 +12,7 @@ import Typography from "@mui/material/Typography";
 import { useTheme } from "@mui/material/styles";
 import { Link as RouterLink, Navigate, NavLink, useNavigate, useParams } from "react-router-dom";
 
-import { useT } from "../../i18n";
+import { tOr, useT } from "../../i18n";
 import { visibleCategories } from "../../settings/catalog";
 import { EmptyState, Emoji, humanise, PageHeader } from "../../ui-kit";
 import { useSettingsPerms } from "./SettingsHomePage";
@@ -79,7 +79,7 @@ export default function SettingsCategoryPage() {
         <Box sx={{ minWidth: 0 }}>
           {hiddenPage && (
             <Alert severity="warning" sx={{ mb: 2 }} data-testid="settings-page-hidden">
-              <strong>{t("settingsHome.page_hidden", { page: humanise(page ?? "") })}</strong> {t("settingsHome.page_hidden.body")}
+              <strong>{t("settingsHome.page_hidden", { page: tOr(`settingsHome.page.${cat.id}.${page}`, humanise(page ?? "")) })}</strong> {t("settingsHome.page_hidden.body")}
             </Alert>
           )}
           <Typography component="h2" sx={{ fontWeight: 800, fontSize: 20, mb: 1.5 }}>{t(`settingsHome.page.${cat.id}.${current.id}`)}</Typography>

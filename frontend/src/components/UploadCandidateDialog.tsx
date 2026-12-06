@@ -72,7 +72,7 @@ export default function UploadCandidateDialog({
 
   const handleUpload = async () => {
     if (!selectedFile) {
-      setUploadError("Choose a resume file first");
+      setUploadError(t("uploadCandidate.choose_file"));
       return;
     }
     setUploadError(null);
@@ -82,7 +82,7 @@ export default function UploadCandidateDialog({
       created = await candidatesApi.upload(selectedFile);
       setUploadedCandidate(created);
     } catch (err) {
-      setUploadError(extractErrorMessage(err, "Failed to upload resume"));
+      setUploadError(extractErrorMessage(err, t("uploadCandidate.upload_failed")));
       setUploading(false);
       return;
     }
@@ -122,7 +122,7 @@ export default function UploadCandidateDialog({
   const handleLink = async () => {
     if (!uploadedCandidate) return;
     if (!linkJobId) {
-      setLinkError("Select a job");
+      setLinkError(t("uploadCandidate.select_job"));
       return;
     }
     setLinking(true);
@@ -136,7 +136,7 @@ export default function UploadCandidateDialog({
       onClose();
       onLinked?.();
     } catch (err) {
-      setLinkError(extractErrorMessage(err, "Failed to link candidate to job"));
+      setLinkError(extractErrorMessage(err, t("uploadCandidate.link_failed")));
     } finally {
       setLinking(false);
     }
@@ -144,7 +144,7 @@ export default function UploadCandidateDialog({
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{uploadedCandidate ? "Link to a Job" : "Upload Resume"}</DialogTitle>
+      <DialogTitle>{uploadedCandidate ? t("uploadCandidate.title_link") : t("uploadCandidate.title_upload")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} mt={1}>
           {!uploadedCandidate ? (
@@ -159,19 +159,19 @@ export default function UploadCandidateDialog({
                 />
               </Stack>
               <Typography variant="caption" color="text.secondary">
-                PDF, Word (.docx / .doc) or a photo / scan (JPG, PNG). Creates a candidate with source "Manual" -- link them to a job next.
+                {t("uploadCandidate.file_hint")}
               </Typography>
             </>
           ) : (
             <>
               {linkError && <Alert severity="error">{linkError}</Alert>}
-              <Alert severity="success">Resume uploaded. Link this candidate to a job to add them to the pipeline.</Alert>
+              <Alert severity="success">{t("uploadCandidate.uploaded")}</Alert>
 
               {parsing && (
                 <Stack direction="row" spacing={1.5} alignItems="center">
                   <CircularProgress size={20} />
                   <Typography variant="body2" color="text.secondary">
-                    Parsing resume...
+                    {t("uploadCandidate.parsing")}
                   </Typography>
                 </Stack>
               )}
@@ -186,7 +186,7 @@ export default function UploadCandidateDialog({
                     sx={{ width: 40, height: 40 }}
                   />
                   <Typography variant="body2">
-                    Parsed: <strong>{uploadedCandidate.full_name || "Unnamed candidate"}</strong>
+                    {t("uploadCandidate.parsed")} <strong>{uploadedCandidate.full_name || t("uploadCandidate.unnamed")}</strong>
                   </Typography>
                 </Stack>
               )}
@@ -214,8 +214,8 @@ export default function UploadCandidateDialog({
                 <Alert severity="info">{t("candidates.parse.ocr_used")}</Alert>
               )}
 
-              <TextField select label="Job" required value={linkJobId} onChange={(e) => setLinkJobId(e.target.value)} fullWidth>
-                {jobs.length === 0 && <MenuItem disabled value="">No jobs available</MenuItem>}
+              <TextField select label={t("uploadCandidate.job")} required value={linkJobId} onChange={(e) => setLinkJobId(e.target.value)} fullWidth>
+                {jobs.length === 0 && <MenuItem disabled value="">{t("uploadCandidate.no_jobs")}</MenuItem>}
                 {jobs.map((job) => (
                   <MenuItem key={job.id} value={job.id}>
                     {job.title}
@@ -223,7 +223,7 @@ export default function UploadCandidateDialog({
                 ))}
               </TextField>
               <TextField
-                label="Expected salary (optional)"
+                label={t("uploadCandidate.expected_salary")}
                 type="number"
                 value={linkExpectedSalary}
                 onChange={(e) => setLinkExpectedSalary(e.target.value)}
@@ -235,15 +235,15 @@ export default function UploadCandidateDialog({
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={parsing}>
-          {uploadedCandidate ? "Skip for now" : "Cancel"}
+          {uploadedCandidate ? t("uploadCandidate.skip") : t("action.cancel")}
         </Button>
         {!uploadedCandidate ? (
           <Button variant="contained" onClick={handleUpload} disabled={uploading}>
-            {uploading ? "Uploading..." : "Upload"}
+            {uploading ? t("uploadCandidate.uploading") : t("action.upload")}
           </Button>
         ) : (
           <Button variant="contained" onClick={handleLink} disabled={linking || parsing}>
-            {linking ? "Linking..." : "Link to Job"}
+            {linking ? t("uploadCandidate.linking") : t("uploadCandidate.link")}
           </Button>
         )}
       </DialogActions>

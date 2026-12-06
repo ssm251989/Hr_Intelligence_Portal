@@ -3,24 +3,16 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
 import type { CandidateDataSourceStatus } from "../api/types";
+import { tOr, useT } from "../i18n";
 import { candidateSourceIcon, candidateSourceIconColor } from "../utils/candidateSourceIcons";
-
-function timeAgo(isoTimestamp: string): string {
-  const seconds = Math.max(0, (Date.now() - new Date(isoTimestamp).getTime()) / 1000);
-  if (seconds < 60) return "just now";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
+import { timeAgo } from "./candidates/ActivityTimeline";
 
 // Real connection status per channel (see backend/app/reports/router.py
 // _candidate_data_sources) -- LinkedIn/Naukri are never shown as connected here, since
 // neither has real candidate-import access (separate from the job-posting LinkedIn
 // integration built elsewhere in this app, which doesn't grant candidate import).
 export default function DataSourcesPanel({ rows }: { rows: CandidateDataSourceStatus[] }) {
+  const t = useT();
   return (
     <Stack spacing={2}>
       {rows.map((row) => {
@@ -48,13 +40,13 @@ export default function DataSourcesPanel({ rows }: { rows: CandidateDataSourceSt
             <Box sx={{ minWidth: 0, flexGrow: 1 }}>
               <Stack direction="row" spacing={0.75} alignItems="baseline" flexWrap="wrap">
                 <Typography variant="body2" fontWeight={600} noWrap>
-                  {row.label}
+                  {tOr(`candidateSource.${row.source}`, row.label)}
                 </Typography>
                 <Typography
                   variant="caption"
                   sx={{ color: row.connected ? "success.main" : "error.main", fontWeight: 600 }}
                 >
-                  {row.connected ? "Connected" : "Not connected"}
+                  {row.connected ? t("dataSources.connected") : t("dataSources.not_connected")}
                 </Typography>
               </Stack>
               {/* Only for genuinely connected sources with a real sync timestamp -- never a
@@ -62,7 +54,7 @@ export default function DataSourcesPanel({ rows }: { rows: CandidateDataSourceSt
                   hasn't synced anything yet. */}
               {row.connected && (
                 <Typography variant="caption" color="text.secondary" display="block">
-                  {row.last_sync ? `Last sync: ${timeAgo(row.last_sync)}` : "No candidates synced yet"}
+                  {row.last_sync ? t("dataSources.last_sync", { when: timeAgo(t, row.last_sync) }) : t("dataSources.none_synced")}
                 </Typography>
               )}
             </Box>

@@ -30,6 +30,8 @@ class ShortlistingDashboardStatsResponse(BaseModel):
     # Plain sentences, each traceable to one real query (see reports/router.py
     # _shortlisting_insights) -- never AI-generated or hand-authored copy.
     insights: list[str]
+    # Part 35: the same sentences as {key, vars} for the person's language (frontend i18n/pages/serverText.ts insight.*)
+    insights_i18n: list[dict] = []
     recent_shortlisted: list[CandidateApplicationRow]
 
 

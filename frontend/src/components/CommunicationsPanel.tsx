@@ -23,7 +23,7 @@ import {
   type OutboundMessageRow,
   type SuppressionRow,
 } from "../api/client";
-import { t as tr } from "../i18n";
+import { t as tr, tOr } from "../i18n";
 import { apiUrl } from "../api/client";
 import { useBootstrap } from "../bootstrap/BootstrapContext";
 import LogoUploader from "./branding/LogoUploader";
@@ -50,7 +50,7 @@ function RulesTab() {
     commsApi
       .rules()
       .then(setRules)
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load rules")))
+      .catch((err) => setError(extractErrorMessage(err, tr("commsPanel.load_rules_failed"))))
       .finally(() => setLoading(false));
   };
 
@@ -62,7 +62,7 @@ function RulesTab() {
       await commsApi.updateRule(rule.id, { enabled: !rule.enabled });
       load();
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to update rule"));
+      setError(extractErrorMessage(err, tr("commsPanel.update_rule_failed")));
     } finally {
       setToggling(null);
     }
@@ -125,7 +125,7 @@ function BrandThemeTab() {
         setTheme(t);
         if (t) setForm({ name: t.name, primary_color: t.primary_color ?? "", gradient_from: t.gradient_from ?? "", gradient_to: t.gradient_to ?? "" });
       })
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load brand theme")))
+      .catch((err) => setError(extractErrorMessage(err, tr("commsPanel.load_theme_failed"))))
       .finally(() => setLoading(false));
   };
 
@@ -142,7 +142,7 @@ function BrandThemeTab() {
       reloadBranding(); // Part 17.11: the new colours show straight away
       setSavedMsg(true);
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to save brand theme"));
+      setError(extractErrorMessage(err, tr("commsPanel.save_theme_failed")));
     } finally {
       setSaving(false);
     }
@@ -168,30 +168,30 @@ function BrandThemeTab() {
         {tr("settings.brand.colours_intro")} {theme ? "" : tr("settings.brand.no_theme")}
       </Typography>
       <Stack spacing={2} maxWidth={360}>
-        <TextField size="small" label="Name" value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} />
+        <TextField size="small" label={tr("commsPanel.name")} value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} />
         <TextField
           size="small"
-          label="Primary color"
+          label={tr("commsPanel.primary_color")}
           placeholder="#2563eb"
           value={form.primary_color}
           onChange={(e) => setForm((prev) => ({ ...prev, primary_color: e.target.value }))}
         />
         <TextField
           size="small"
-          label="Gradient from"
+          label={tr("commsPanel.gradient_from")}
           placeholder="#1e293b"
           value={form.gradient_from}
           onChange={(e) => setForm((prev) => ({ ...prev, gradient_from: e.target.value }))}
         />
         <TextField
           size="small"
-          label="Gradient to"
+          label={tr("commsPanel.gradient_to")}
           placeholder="#2563eb"
           value={form.gradient_to}
           onChange={(e) => setForm((prev) => ({ ...prev, gradient_to: e.target.value }))}
         />
         <Button variant="contained" onClick={handleSave} disabled={saving} sx={{ alignSelf: "flex-start" }}>
-          {saving ? "Saving..." : "Save"}
+          {saving ? tr("commsPanel.saving") : tr("action.save")}
         </Button>
       </Stack>
     </Box>
@@ -209,7 +209,7 @@ function MessageLogTab() {
     commsApi
       .outbound()
       .then(setMessages)
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load message log")))
+      .catch((err) => setError(extractErrorMessage(err, tr("commsPanel.load_log_failed"))))
       .finally(() => setLoading(false));
   };
 
@@ -221,7 +221,7 @@ function MessageLogTab() {
       await commsApi.resendOutbound(id);
       load();
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to resend message"));
+      setError(extractErrorMessage(err, tr("commsPanel.resend_failed")));
     } finally {
       setResending(null);
     }
@@ -238,7 +238,7 @@ function MessageLogTab() {
         <CircularProgress size={24} />
       ) : messages.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
-          No messages sent yet.
+          {tr("commsPanel.no_messages")}
         </Typography>
       ) : (
         <List dense disablePadding>
@@ -249,7 +249,7 @@ function MessageLogTab() {
               secondaryAction={
                 (m.status === "failed" || m.status === "bounced") && (
                   <Button size="small" onClick={() => handleResend(m.id)} disabled={resending === m.id}>
-                    {resending === m.id ? "Resending..." : "Resend"}
+                    {resending === m.id ? tr("commsPanel.resending") : tr("commsPanel.resend")}
                   </Button>
                 )
               }
@@ -257,9 +257,9 @@ function MessageLogTab() {
               <ListItemText
                 primary={
                   <Stack direction="row" spacing={1} alignItems="center">
-                    <Typography variant="body2">{m.subject || "(no subject)"}</Typography>
+                    <Typography variant="body2">{m.subject || tr("commsPanel.no_subject")}</Typography>
                     <Chip
-                      label={m.status}
+                      label={tOr(`commsPanel.status.${m.status}`, m.status)}
                       size="small"
                       color={m.status === "sent" || m.status === "delivered" ? "success" : m.status === "failed" || m.status === "bounced" ? "error" : "default"}
                     />
@@ -285,7 +285,7 @@ function SuppressionTab() {
     commsApi
       .suppression()
       .then(setRows)
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load suppression list")))
+      .catch((err) => setError(extractErrorMessage(err, tr("commsPanel.load_suppression_failed"))))
       .finally(() => setLoading(false));
   };
 
@@ -296,7 +296,7 @@ function SuppressionTab() {
       await commsApi.removeSuppression(address);
       load();
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to remove suppression"));
+      setError(extractErrorMessage(err, tr("commsPanel.remove_suppression_failed")));
     }
   };
 
@@ -311,13 +311,13 @@ function SuppressionTab() {
         <CircularProgress size={24} />
       ) : rows.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
-          No suppressed addresses.
+          {tr("commsPanel.no_suppressed")}
         </Typography>
       ) : (
         <List dense disablePadding>
           {rows.map((r) => (
-            <ListItem key={r.address} divider secondaryAction={<Button size="small" onClick={() => handleRemove(r.address)}>Remove</Button>}>
-              <ListItemText primary={r.address} secondary={`Reason: ${r.reason}`} />
+            <ListItem key={r.address} divider secondaryAction={<Button size="small" onClick={() => handleRemove(r.address)}>{tr("action.remove")}</Button>}>
+              <ListItemText primary={r.address} secondary={tr("commsPanel.reason", { reason: tOr(`commsPanel.reason_code.${r.reason}`, r.reason) })} />
             </ListItem>
           ))}
         </List>

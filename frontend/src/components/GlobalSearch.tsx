@@ -13,6 +13,7 @@ import SearchIcon from "@mui/icons-material/Search";
 
 import { experienceApi } from "../api/client";
 import { useMeBootstrap } from "../bootstrap/MeBootstrapContext";
+import { tOr, useT } from "../i18n";
 
 // Part 14 section 3 / L-N3 + N6 (docs/HRMS_COMPLETE_SPEC.txt): Ctrl/Cmd+K global search over
 // people, candidates, jobs, requests/approvals, settings and reports -- permission-scoped on
@@ -32,10 +33,9 @@ interface SearchGroup {
   items: SearchItem[];
 }
 
-const GROUP_FALLBACK: Record<string, string> = {
-  "search.candidates": "Candidates", "search.employees": "People", "search.jobs": "Jobs", "search.requests": "Requests & approvals",
-  "search.settings": "Settings", "search.reports": "Reports", "search.pages": "Pages",
-};
+// Part 35: the group names the server sends as label_key ("search.candidates") speak the user's language via
+// globalSearch.group.<name>; an unknown key shows as sent.
+const groupText = (key: string) => tOr(key.replace(/^search\./, "globalSearch.group."), key);
 
 export interface PageLink {
   label: string;
@@ -43,6 +43,7 @@ export interface PageLink {
 }
 
 export default function GlobalSearch({ pages }: { pages: PageLink[] }) {
+  const t = useT();
   const navigate = useNavigate();
   const { data } = useMeBootstrap();
   const [open, setOpen] = useState(false);
@@ -51,7 +52,7 @@ export default function GlobalSearch({ pages }: { pages: PageLink[] }) {
   const [active, setActive] = useState(0);
   const timer = useRef<number | undefined>(undefined);
 
-  const label = (key: string) => data?.custom_labels?.[key] ?? GROUP_FALLBACK[key] ?? key;
+  const label = (key: string) => data?.custom_labels?.[key] ?? groupText(key);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -99,7 +100,7 @@ export default function GlobalSearch({ pages }: { pages: PageLink[] }) {
         component="button"
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Search (Ctrl+K)"
+        aria-label={t("globalSearch.open")}
         data-tour="global-search"
         sx={(theme) => ({
           flex: "1 1 280px", maxWidth: 460, minWidth: 0, display: "flex", alignItems: "center", gap: 1.25,
@@ -110,17 +111,17 @@ export default function GlobalSearch({ pages }: { pages: PageLink[] }) {
         })}
       >
         <SearchIcon fontSize="small" />
-        <Box component="span" sx={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Search people, jobs, requests…</Box>
+        <Box component="span" sx={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t("globalSearch.button")}</Box>
         <Box component="kbd" sx={(theme) => ({ font: "inherit", fontSize: 11, border: `1px solid ${theme.palette.fresh.line}`, borderRadius: "6px", px: 0.75, display: { xs: "none", sm: "inline" } })}>
           Ctrl K
         </Box>
       </Box>
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm" aria-label="Global search">
+      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm" aria-label={t("globalSearch.dialog")}>
         <Box sx={{ p: 2 }}>
           <TextField
             autoFocus
             fullWidth
-            placeholder={label("search.placeholder") === "search.placeholder" ? "Search people, candidates, jobs, requests, settings…" : label("search.placeholder")}
+            placeholder={data?.custom_labels?.["search.placeholder"] ?? t("globalSearch.placeholder")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -136,11 +137,11 @@ export default function GlobalSearch({ pages }: { pages: PageLink[] }) {
               }
             }}
             slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon /></InputAdornment> } }}
-            inputProps={{ "aria-label": "Search", role: "combobox", "aria-expanded": flat.length > 0, "aria-controls": "global-search-results" }}
+            inputProps={{ "aria-label": t("shell.search"), role: "combobox", "aria-expanded": flat.length > 0, "aria-controls": "global-search-results" }}
           />
           <List id="global-search-results" role="listbox" dense sx={{ maxHeight: 420, overflowY: "auto", mt: 1 }}>
             {query.trim().length >= 2 && flat.length === 0 && (
-              <Typography color="text.secondary" sx={{ p: 2 }}>{label("search.empty") === "search.empty" ? "Nothing matches. Try fewer letters or a different word." : label("search.empty")}</Typography>
+              <Typography color="text.secondary" sx={{ p: 2 }}>{data?.custom_labels?.["search.empty"] ?? t("globalSearch.empty")}</Typography>
             )}
             {groups.map((group) => (
               <li key={group.type}>

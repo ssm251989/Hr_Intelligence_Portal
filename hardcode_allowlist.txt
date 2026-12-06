@@ -12,7 +12,7 @@
 #
 # Blank lines and lines starting with # are ignored.
 
-frontend/src/components/InterviewTrackerSettingsCard.tsx:placeholder="e\.g\. /srv # UI placeholder example text shown in an empty text field, not a real configured path or a value the app ever reads/writes -- purely illustrates the expected format for the admin.
+frontend/src/i18n/pages/part35Settings.ts:"trackerCard\.path_example" # UI placeholder example text shown in an empty text field, not a real configured path or a value the app ever reads/writes -- purely illustrates the expected format for the admin. Part 35 moved it from InterviewTrackerSettingsCard.tsx into the EN/HI/TA bundle.
 
 backend/app/platform/comms/theme.py:"primary_color".*\x230E7C66 # Generic no-brand-configured-yet scaffold default (Part 4 section 5) -- not any specific tenant's chosen color; only used when a tenant has no brand_theme row. Same class of exclusion as frontend/src/theme's own neutral design-system palette.
 backend/app/platform/comms/theme.py:"gradient_from".*\x230E7C66 # Generic no-brand-configured-yet scaffold default -- see the primary_color entry above.

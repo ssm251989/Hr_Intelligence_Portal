@@ -3,6 +3,8 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
 import type { LabeledCount } from "../api/types";
+import { useT } from "../i18n";
+import { serverChartLabel } from "./BreakdownLegend";
 
 // Same hand-rolled proportional-bar idiom as TopPerformingJobs.tsx -- this app has no
 // existing recharts <BarChart> usage, and a ranked list with a bar per row reads the same
@@ -12,15 +14,16 @@ import type { LabeledCount } from "../api/types";
 // state rather than every reuse showing skill-specific copy.
 export default function TopSkillsBarChart({
   rows,
-  emptyMessage = "No parsed skills yet.",
+  emptyMessage,
 }: {
   rows: LabeledCount[];
   emptyMessage?: string;
 }) {
+  const t = useT();
   if (rows.length === 0) {
     return (
       <Typography color="text.secondary" variant="body2">
-        {emptyMessage}
+        {emptyMessage ?? t("skillsChart.empty")}
       </Typography>
     );
   }
@@ -33,7 +36,7 @@ export default function TopSkillsBarChart({
         <Stack key={row.label} direction="row" spacing={1.5} alignItems="center">
           <Box sx={{ flexGrow: 1, minWidth: 0 }}>
             <Typography variant="body2" noWrap>
-              {row.label}
+              {serverChartLabel(row.label)}
             </Typography>
             <Box
               sx={{

@@ -15,6 +15,7 @@ import Typography from "@mui/material/Typography";
 import { experienceApi, type HealthIssue, type SetupProgress } from "../api/client";
 import { useMeBootstrap } from "../bootstrap/MeBootstrapContext";
 import { useT } from "../i18n";
+import { issueText, serverText } from "../i18n/serverText";
 
 // Part 14 sections 1-2 / L-A3: on the admin home, the setup checklist stays until setup is
 // 100%, and configuration-health problems (errors first) are always listed with a direct
@@ -73,7 +74,7 @@ export default function AdminHomeChecklist() {
               {progress.steps.filter((s) => !s.done).slice(0, 4).map((s) => (
                 <ListItem key={s.step} secondaryAction={<Button size="small" component={RouterLink} to={s.fix_path}>{t("setupcheck.open")}</Button>}>
                   {/* H2 (Part 27): human step names, not the raw keys */}
-                  <ListItemText primary={t(`setupcheck.step.${s.step}`) === `setupcheck.step.${s.step}` ? s.step.replace(/_/g, " ") : t(`setupcheck.step.${s.step}`)} secondary={s.detail} />
+                  <ListItemText primary={t(`setupcheck.step.${s.step}`) === `setupcheck.step.${s.step}` ? s.step.replace(/_/g, " ") : t(`setupcheck.step.${s.step}`)} secondary={serverText(s.detail_key, null, s.detail, s.detail_vars)} />
                 </ListItem>
               ))}
             </List>
@@ -94,7 +95,7 @@ export default function AdminHomeChecklist() {
               <Alert key={`${issue.code}-${i}`} severity={issue.severity} sx={{ mb: 1 }}
                 action={(
                   <Stack direction="row" spacing={0.5} alignItems="center">
-                    {issue.fix_path && <Button size="small" component={RouterLink} to={issue.fix_path} variant="contained">{issue.action_label ?? t("setupcheck.fix")}</Button>}
+                    {issue.fix_path && <Button size="small" component={RouterLink} to={issue.fix_path} variant="contained">{issue.action_label ? issueText(issue, "action") : t("setupcheck.fix")}</Button>}
                     {issue.key && (
                       <Tooltip title={t("health.ignore.hint")}>
                         <Button size="small" color="inherit" onClick={() => ignore(issue.key as string)}>{t("health.ignore")}</Button>
@@ -102,7 +103,7 @@ export default function AdminHomeChecklist() {
                     )}
                   </Stack>
                 )}>
-                <strong>{issue.message}</strong> {issue.fix}
+                <strong>{issueText(issue, "message")}</strong> {issueText(issue, "fix")}
               </Alert>
             ))}
             {issues.length > 6 && <Typography variant="caption" color="text.secondary">{t("setupcheck.more", { count: issues.length - 6 })}</Typography>}

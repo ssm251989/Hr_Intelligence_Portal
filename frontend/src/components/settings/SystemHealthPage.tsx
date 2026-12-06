@@ -10,9 +10,11 @@ import { useTheme } from "@mui/material/styles";
 import { Link as RouterLink } from "react-router-dom";
 
 import { automationApi, type HealthLight, type SystemHealth, type SystemHealthItem } from "../../api/automationApi";
-import { useT } from "../../i18n";
+import { tOr, useT } from "../../i18n";
+import { serverText } from "../../i18n/serverText";
 import { Emoji, FriendlyError, StatusChip, type Tone } from "../../ui-kit";
 
+import { dateLocale } from "../../utils/datetime";
 // Part 17.13: Settings > Data & privacy > System health -- is everything this app depends on
 // working? One traffic-light card per part (database, mailbox, AI, storage, background jobs),
 // in plain words, with a link to the page that fixes it.
@@ -27,7 +29,7 @@ const FIX: Record<string, string> = {
 const TONE: Record<HealthLight, Tone> = { green: "ok", amber: "sun", red: "coral" };
 const KNOWN = new Set(["database", "mailbox", "ai", "storage", "jobs", "links"]);
 
-const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—");
+const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(dateLocale(), { dateStyle: "medium", timeStyle: "short" }) : "—");
 
 export default function SystemHealthPage() {
   const t = useT();
@@ -63,13 +65,13 @@ export default function SystemHealthPage() {
             <Typography sx={{ fontWeight: 800, flex: 1 }}>{known ? t(`autom.sys.item.${item.key}`) : t("autom.sys.item.other")}</Typography>
             <StatusChip tone={TONE[item.status] ?? "muted"} label={t(`autom.sys.light.${item.status}`)} />
           </Stack>
-          <Typography sx={{ fontSize: 14 }}>{item.message}</Typography>
+          <Typography sx={{ fontSize: 14 }}>{serverText(item.i18n, null, item.message, item.vars)}</Typography>
           {Array.isArray(item.detail?.jobs) && (item.detail.jobs as { job: string; label: string; last_run: string; state: string; error: string | null }[]).length > 0 && (
             <Box component="ul" sx={{ m: 0, mt: 1, pl: 2.25, "& li": { fontSize: 13, lineHeight: 1.7 } }}>
               {(item.detail.jobs as { job: string; label: string; last_run: string; state: string; error: string | null }[]).map((j) => (
                 <li key={j.job}>
                   <Box component="span" sx={{ color: j.state === "ok" ? f.ok : f.coral, fontWeight: 700 }}>{t(`autom.sys.job.${j.state}`)}</Box>
-                  {" "}{j.label} - {t("autom.sys.job.last_run", { when: when(j.last_run) })}
+                  {" "}{tOr(`syshealth.job.${j.job}`, j.label)} - {t("autom.sys.job.last_run", { when: when(j.last_run) })}
                   {j.error && <Box component="span" sx={{ color: f.muted }}> ({j.error})</Box>}
                 </li>
               ))}

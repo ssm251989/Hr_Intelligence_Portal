@@ -18,7 +18,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 
 import { extractErrorMessage, metadataApi, type CustomFieldDefRow, type MasterTypeRow, type MasterValueRow } from "../api/client";
-import { t as tr } from "../i18n";
+import { t as tr, tOr } from "../i18n";
 
 // Part 6 (docs/HRMS_COMPLETE_SPEC.txt sections 1-4's UI, scoped down the same way every
 // other part's admin surface has been): plain lists + simple create forms for custom
@@ -42,7 +42,7 @@ function CustomFieldsTab() {
     metadataApi
       .customFields(entity)
       .then(setDefs)
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load custom fields")))
+      .catch((err) => setError(extractErrorMessage(err, tr("metadataPanel.load_fields_failed"))))
       .finally(() => setLoading(false));
   };
 
@@ -55,7 +55,7 @@ function CustomFieldsTab() {
       setCode("");
       load();
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to create custom field"));
+      setError(extractErrorMessage(err, tr("metadataPanel.create_field_failed")));
     }
   };
 
@@ -64,7 +64,7 @@ function CustomFieldsTab() {
       await metadataApi.deleteCustomField(id);
       load();
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to delete custom field"));
+      setError(extractErrorMessage(err, tr("metadataPanel.delete_field_failed")));
     }
   };
 
@@ -79,20 +79,20 @@ function CustomFieldsTab() {
         <Select size="small" value={entity} onChange={(e) => setEntity(e.target.value)}>
           {EXTENSIBLE_ENTITIES.map((e) => (
             <MenuItem key={e} value={e}>
-              {e}
+              {tr(`metadataPanel.entity.${e}`)}
             </MenuItem>
           ))}
         </Select>
-        <TextField size="small" label="Field code" value={code} onChange={(e) => setCode(e.target.value)} />
+        <TextField size="small" label={tr("metadataPanel.field_code")} value={code} onChange={(e) => setCode(e.target.value)} />
         <Select size="small" value={type} onChange={(e) => setType(e.target.value)}>
           {FIELD_TYPES.map((t) => (
             <MenuItem key={t} value={t}>
-              {t}
+              {tr(`metadataPanel.type.${t}`)}
             </MenuItem>
           ))}
         </Select>
         <Button size="small" variant="contained" onClick={handleCreate} disabled={!code}>
-          Add field
+          {tr("metadataPanel.add_field")}
         </Button>
       </Stack>
       {loading ? (
@@ -100,13 +100,13 @@ function CustomFieldsTab() {
       ) : (
         <List dense disablePadding>
           {defs.map((d) => (
-            <ListItem key={d.id} divider secondaryAction={<Button size="small" onClick={() => handleDelete(d.id)}>Delete</Button>}>
+            <ListItem key={d.id} divider secondaryAction={<Button size="small" onClick={() => handleDelete(d.id)}>{tr("metadataPanel.delete")}</Button>}>
               <ListItemText
                 primary={
                   <Stack direction="row" spacing={1} alignItems="center">
                     <Typography variant="body2">{d.code}</Typography>
-                    <Chip label={d.type} size="small" variant="outlined" />
-                    {d.sensitive && <Chip label="sensitive" size="small" color="warning" />}
+                    <Chip label={tOr(`metadataPanel.type.${d.type}`, d.type)} size="small" variant="outlined" />
+                    {d.sensitive && <Chip label={tr("metadataPanel.sensitive")} size="small" color="warning" />}
                   </Stack>
                 }
                 secondary={d.section || undefined}
@@ -115,7 +115,7 @@ function CustomFieldsTab() {
           ))}
           {defs.length === 0 && (
             <Typography variant="body2" color="text.secondary">
-              No custom fields for {entity} yet.
+              {tr("metadataPanel.no_fields", { entity: tr(`metadataPanel.entity.${entity}`) })}
             </Typography>
           )}
         </List>
@@ -139,14 +139,14 @@ function MastersTab() {
         setTypes(t);
         if (t.length > 0) setTypeCode(t[0].code);
       })
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load master types")));
+      .catch((err) => setError(extractErrorMessage(err, tr("metadataPanel.load_types_failed"))));
   }, []);
 
   const loadValues = (code: string) => {
     metadataApi
       .masterValues(code)
       .then(setValues)
-      .catch((err) => setError(extractErrorMessage(err, "Failed to load master values")));
+      .catch((err) => setError(extractErrorMessage(err, tr("metadataPanel.load_values_failed"))));
   };
 
   useEffect(() => {
@@ -161,7 +161,7 @@ function MastersTab() {
       setNewLabel("");
       loadValues(typeCode);
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to add value"));
+      setError(extractErrorMessage(err, tr("metadataPanel.add_value_failed")));
     }
   };
 
@@ -170,7 +170,7 @@ function MastersTab() {
       await metadataApi.deactivateMasterValue(id);
       loadValues(typeCode);
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to deactivate value"));
+      setError(extractErrorMessage(err, tr("metadataPanel.deactivate_failed")));
     }
   };
 
@@ -189,15 +189,15 @@ function MastersTab() {
         ))}
       </Select>
       <Stack direction="row" spacing={1} mb={2}>
-        <TextField size="small" label="Code" value={newCode} onChange={(e) => setNewCode(e.target.value)} />
-        <TextField size="small" label="Label" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} />
+        <TextField size="small" label={tr("metadataPanel.code")} value={newCode} onChange={(e) => setNewCode(e.target.value)} />
+        <TextField size="small" label={tr("metadataPanel.label")} value={newLabel} onChange={(e) => setNewLabel(e.target.value)} />
         <Button size="small" variant="contained" onClick={handleCreate} disabled={!newCode}>
-          Add value
+          {tr("metadataPanel.add_value")}
         </Button>
       </Stack>
       <List dense disablePadding>
         {values.map((v) => (
-          <ListItem key={v.id} divider secondaryAction={<Button size="small" onClick={() => handleDeactivate(v.id)}>Deactivate</Button>}>
+          <ListItem key={v.id} divider secondaryAction={<Button size="small" onClick={() => handleDeactivate(v.id)}>{tr("metadataPanel.deactivate")}</Button>}>
             <ListItemText primary={v.label_i18n.en || v.code} secondary={v.code} />
           </ListItem>
         ))}
@@ -218,7 +218,7 @@ function SequencesTab() {
       await metadataApi.defineSequence({ key, pattern });
       setError(null);
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to define sequence"));
+      setError(extractErrorMessage(err, tr("metadataPanel.define_failed")));
     }
   };
 
@@ -229,14 +229,14 @@ function SequencesTab() {
       setResult(value);
       setError(null);
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to advance sequence"));
+      setError(extractErrorMessage(err, tr("metadataPanel.advance_failed")));
     }
   };
 
   return (
     <Box>
       <Typography variant="body2" color="text.secondary" mb={2}>
-        Numbering sequences (e.g. employee_code, offer_no, ticket_no) -- pattern example:{" "}
+        {tr("metadataPanel.sequences_intro")}{" "}
         <code>OFR-{"{YYYY}"}-{"{SEQ:5}"}</code>
       </Typography>
       {error && (
@@ -245,13 +245,13 @@ function SequencesTab() {
         </Alert>
       )}
       <Stack direction="row" spacing={1} mb={2}>
-        <TextField size="small" label="Key" value={key} onChange={(e) => setKey(e.target.value)} />
-        <TextField size="small" label="Pattern" value={pattern} onChange={(e) => setPattern(e.target.value)} sx={{ minWidth: 220 }} />
+        <TextField size="small" label={tr("metadataPanel.key")} value={key} onChange={(e) => setKey(e.target.value)} />
+        <TextField size="small" label={tr("metadataPanel.pattern")} value={pattern} onChange={(e) => setPattern(e.target.value)} sx={{ minWidth: 220 }} />
         <Button size="small" variant="contained" onClick={handleDefine} disabled={!key || !pattern}>
-          Define
+          {tr("metadataPanel.define")}
         </Button>
         <Button size="small" onClick={handleAdvance} disabled={!key}>
-          Get next value
+          {tr("metadataPanel.next_value")}
         </Button>
       </Stack>
       {result && <Chip label={result} color="success" />}
@@ -260,6 +260,7 @@ function SequencesTab() {
 }
 
 const TABS = ["Custom Fields", "Masters", "Sequences"] as const;
+const TAB_KEYS: Record<(typeof TABS)[number], string> = { "Custom Fields": "custom_fields", Masters: "masters", Sequences: "sequences" };
 
 /** Part 16.3: `only` shows a single tab (one Settings sub-page) without the tab bar. */
 export default function MetadataPanel({ only }: { only?: (typeof TABS)[number] } = {}) {
@@ -278,7 +279,7 @@ export default function MetadataPanel({ only }: { only?: (typeof TABS)[number] }
         </Typography>
         {!only && (<Tabs value={tab} onChange={(_e, value) => setTab(value)} sx={{ mb: 2 }}>
           {TABS.map((t) => (
-            <Tab key={t} label={t} value={t} />
+            <Tab key={t} label={tr(`metadataPanel.tab.${TAB_KEYS[t]}`)} value={t} />
           ))}
         </Tabs>)}
         {tab === "Custom Fields" && <CustomFieldsTab />}

@@ -14,7 +14,7 @@ import { insightsApi, REPORT_TEMPLATE_KEY, type ReportScheduleRow } from "../../
 import { useT, type TFunction } from "../../i18n";
 import { EmptyState, FriendlyError, StatusChip } from "../../ui-kit";
 import { InsightCard, useLoaded } from "./InsightCard";
-import { formatDateTime } from "../../utils/datetime";
+import { formatDateTime, dateLocale } from "../../utils/datetime";
 
 // Part 15.6 R2: scheduled reports -- "email this report every Monday at 9 am to ...".
 
@@ -24,7 +24,7 @@ const DAYS = [0, 1, 2, 3, 4, 5, 6];
 function hourLabel(h: number) {
   const d = new Date();
   d.setHours(h, 0, 0, 0);
-  return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return d.toLocaleTimeString(dateLocale(), { hour: "numeric", minute: "2-digit" });
 }
 
 export function describeSchedule(t: TFunction, s: Pick<ReportScheduleRow, "frequency" | "hour" | "day_of_week" | "day_of_month">): string {
@@ -94,7 +94,7 @@ export default function ScheduleReports({ reports, canSchedule }: { reports: { i
             <MenuItem value="csv">{t("builder.export.csv")}</MenuItem>
           </TextField>
           <TextField label={t("builder.sched.recipients")} value={form.recipients} onChange={(e) => setForm({ ...form, recipients: e.target.value })}
-            placeholder="priya@yourcompany.com, hr-team@yourcompany.com" error={Boolean(badEmail)}
+            placeholder={t("scheduleReports.recipients_example")} error={Boolean(badEmail)}
             helperText={badEmail ? t("builder.sched.bad_email", { email: badEmail }) : t("builder.sched.recipients_hint")} sx={{ gridColumn: { md: "span 4" } }} />
           <Box sx={{ gridColumn: { md: "span 2" }, display: "flex", alignItems: "flex-start" }}>
             <Button type="submit" variant="contained" disabled={busy || !emails.length || Boolean(badEmail)} fullWidth sx={{ mt: 0.5 }}>

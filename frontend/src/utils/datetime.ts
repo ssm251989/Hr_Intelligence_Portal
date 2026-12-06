@@ -1,7 +1,16 @@
+import { currentLocale } from "../i18n";
+
 // This app only operates in India, so times entered by users are always India Standard
 // Time (IST, UTC+5:30, no DST). IST_OFFSET_MINUTES is a fixed constant rather than a
 // real IANA timezone lookup because IST never changes.
 const IST_OFFSET_MINUTES = 5 * 60 + 30;
+
+
+/** Part 35: dates follow the person's language - "5 Dec" / "5 दिस॰" / "5 டிச." (Hindi and Tamil pages showed English months). */
+export function dateLocale(): string {
+  const l = currentLocale();
+  return l === "en" ? "en-IN" : `${l}-IN`;
+}
 
 /**
  * Converts a `<input type="datetime-local">` value (e.g. "2026-08-10T12:20", no timezone
@@ -38,7 +47,7 @@ export function formatDate(iso: string | Date | null | undefined, opts: { year?:
   const d = typeof iso === "string" ? new Date(iso) : iso;
   if (Number.isNaN(d.getTime())) return "";
   const withYear = opts.year === "always" || d.getFullYear() !== new Date().getFullYear();
-  return d.toLocaleDateString(opts.locale ?? "en-IN", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
+  return d.toLocaleDateString(opts.locale ?? dateLocale(), { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
 }
 
 /** formatDate + the time ("1 Jan 2025, 10:00 am"). */
@@ -46,7 +55,7 @@ export function formatDateTime(iso: string | Date | null | undefined, opts: { ye
   if (!iso) return "";
   const d = typeof iso === "string" ? new Date(iso) : iso;
   if (Number.isNaN(d.getTime())) return "";
-  return `${formatDate(d, opts)}, ${d.toLocaleTimeString(opts.locale ?? "en-IN", { hour: "numeric", minute: "2-digit" })}`;
+  return `${formatDate(d, opts)}, ${d.toLocaleTimeString(opts.locale ?? dateLocale(), { hour: "numeric", minute: "2-digit" })}`;
 }
 
 const MONTH_NAMES = [
@@ -60,12 +69,14 @@ const MONTH_ABBREVIATIONS = [
 /** Formats a "YYYY-MM" month key (as returned by the dashboard stats API) as e.g. "May 2026". */
 export function formatMonthKey(monthKey: string): string {
   const [year, month] = monthKey.split("-").map(Number);
+  if (currentLocale() !== "en") return new Date(year, month - 1, 1).toLocaleDateString(dateLocale(), { month: "long", year: "numeric" });
   return `${MONTH_NAMES[month - 1]} ${year}`;
 }
 
 /** Formats a "YYYY-MM" month key as its 3-letter abbreviation, e.g. "May" (for chart axes). */
 export function formatMonthAbbrev(monthKey: string): string {
   const month = Number(monthKey.split("-")[1]);
+  if (currentLocale() !== "en") return new Date(2000, month - 1, 1).toLocaleDateString(dateLocale(), { month: "short" });
   return MONTH_ABBREVIATIONS[month - 1];
 }
 

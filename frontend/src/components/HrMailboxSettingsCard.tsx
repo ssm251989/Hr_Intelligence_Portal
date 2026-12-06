@@ -47,8 +47,9 @@ export default function HrMailboxSettingsCard() {
     hrInboxApi
       .getSettings()
       .then(setSettings)
-      .catch((err) => setLoadError(extractErrorMessage(err, "Failed to load the HR mailbox settings")))
+      .catch((err) => setLoadError(extractErrorMessage(err, t("hrMailboxCard.load_failed"))))
       .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Both sides configured is the only way this ever becomes true post-connect (the dialog
@@ -69,7 +70,7 @@ export default function HrMailboxSettingsCard() {
       setTestEmailResult(null);
       setImapTestResult(null);
     } catch (err) {
-      setDisconnectError(extractErrorMessage(err, "Failed to disconnect the HR mailbox"));
+      setDisconnectError(extractErrorMessage(err, t("hrMailboxCard.disconnect_failed")));
     } finally {
       setDisconnecting(false);
     }
@@ -81,9 +82,9 @@ export default function HrMailboxSettingsCard() {
     setTestEmailResult(null);
     try {
       const result = await hrInboxApi.sendTestEmail(testEmailTo.trim());
-      setTestEmailResult({ ok: result.sent, detail: result.detail ?? (result.sent ? "Sent." : "Failed to send.") });
+      setTestEmailResult({ ok: result.sent, detail: result.detail ?? (result.sent ? t("hrMailboxCard.sent") : t("hrMailboxCard.send_failed")) });
     } catch (err) {
-      setTestEmailResult({ ok: false, detail: extractErrorMessage(err, "Failed to send the test email") });
+      setTestEmailResult({ ok: false, detail: extractErrorMessage(err, t("hrMailboxCard.test_email_failed")) });
     } finally {
       setSendingTestEmail(false);
     }
@@ -96,10 +97,10 @@ export default function HrMailboxSettingsCard() {
       const result = await hrInboxApi.testImapConnection();
       setImapTestResult({
         ok: result.connected,
-        detail: result.detail ?? (result.connected ? "Connected." : "Failed to connect."),
+        detail: result.detail ?? (result.connected ? t("hrMailboxCard.connected_dot") : t("hrMailboxCard.connect_failed")),
       });
     } catch (err) {
-      setImapTestResult({ ok: false, detail: extractErrorMessage(err, "Failed to test the IMAP connection") });
+      setImapTestResult({ ok: false, detail: extractErrorMessage(err, t("hrMailboxCard.imap_test_failed")) });
     } finally {
       setTestingImap(false);
     }
@@ -123,7 +124,7 @@ export default function HrMailboxSettingsCard() {
         ) : (
           <Stack spacing={2}>
             <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap" useFlexGap>
-              <Chip label={connected ? "Connected" : "Not connected"} color={connected ? "success" : "default"} size="small" />
+              <Chip label={connected ? t("hrMailboxCard.connected") : t("hrMailboxCard.not_connected")} color={connected ? "success" : "default"} size="small" />
               {connected && settings?.from_address && (
                 <Typography variant="body2" color="text.secondary">
                   {settings.from_address}
@@ -131,15 +132,15 @@ export default function HrMailboxSettingsCard() {
               )}
               {!connected ? (
                 <Button size="small" variant="contained" onClick={() => setDialogOpen(true)}>
-                  Connect
+                  {t("hrMailboxCard.connect")}
                 </Button>
               ) : (
                 <>
                   <Button size="small" variant="outlined" onClick={() => setDialogOpen(true)}>
-                    Edit
+                    {t("hrMailboxCard.edit")}
                   </Button>
                   <Button size="small" color="error" onClick={() => setDisconnectOpen(true)}>
-                    Disconnect
+                    {t("hrMailboxCard.disconnect")}
                   </Button>
                 </>
               )}
@@ -154,14 +155,14 @@ export default function HrMailboxSettingsCard() {
             {connected && (
               <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap" useFlexGap>
                 <TextField
-                  label="Send test email to" size="small" value={testEmailTo}
+                  label={t("hrMailboxCard.send_to")} size="small" value={testEmailTo}
                   onChange={(e) => setTestEmailTo(e.target.value)} sx={{ minWidth: 240 }}
                 />
                 <Button variant="outlined" onClick={handleSendTestEmail} disabled={sendingTestEmail || !testEmailTo.trim()}>
-                  {sendingTestEmail ? "Sending..." : "Send test email"}
+                  {sendingTestEmail ? t("hrMailboxCard.sending") : t("hrMailboxCard.send_test")}
                 </Button>
                 <Button variant="outlined" onClick={handleTestImapConnection} disabled={testingImap}>
-                  {testingImap ? "Testing..." : "Test IMAP connection"}
+                  {testingImap ? t("hrMailboxCard.testing") : t("hrMailboxCard.test_imap")}
                 </Button>
               </Stack>
             )}
@@ -192,9 +193,9 @@ export default function HrMailboxSettingsCard() {
 
       <ConfirmDialog
         open={disconnectOpen}
-        title="Disconnect HR mailbox?"
-        message="This clears the stored SMTP/IMAP credentials. Automated HR emails and the incoming-mail poll will stop working until it's reconnected."
-        confirmLabel="Disconnect"
+        title={t("hrMailboxCard.disconnect_title")}
+        message={t("hrMailboxCard.disconnect_body")}
+        confirmLabel={t("hrMailboxCard.disconnect")}
         confirming={disconnecting}
         onConfirm={handleDisconnect}
         onCancel={() => setDisconnectOpen(false)}

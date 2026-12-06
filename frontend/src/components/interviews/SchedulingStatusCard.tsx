@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { formatDateTime } from "../../utils/datetime";
+import { formatDateTime, dateLocale } from "../../utils/datetime";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -30,7 +30,7 @@ function when(iso: string | null, year: "auto" | "always" = "auto"): string {
   if (!iso) return "";
   const d = new Date(iso);
   const today = new Date().toDateString() === d.toDateString();
-  return today && year === "auto" ? d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : formatDateTime(d, { year });
+  return today && year === "auto" ? d.toLocaleTimeString(dateLocale(), { hour: "numeric", minute: "2-digit" }) : formatDateTime(d, { year });
 }
 
 // Part 18.28: "Waiting for Jr to pick interview times - email sent 10:32 AM" + what HR can do.
