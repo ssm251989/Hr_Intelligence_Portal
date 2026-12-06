@@ -37,6 +37,7 @@ class SettingDefinitionRead(BaseModel):
     help: Optional[str] = None
     affects: Optional[str] = None
     affects_i18n_key: Optional[str] = None
+    group_i18n_key: Optional[str] = None  # Part 35.4
 
 
 class SettingValueRead(BaseModel):
@@ -64,7 +65,7 @@ class SettingHistoryEntry(BaseModel):
 
 
 def _to_def_read(d) -> SettingDefinitionRead:
-    from app.platform.settings.help_catalog import help_for
+    from app.platform.settings.help_catalog import group_i18n_key, help_for
 
     info = help_for(d.key) or {}
     return SettingDefinitionRead(
@@ -72,6 +73,7 @@ def _to_def_read(d) -> SettingDefinitionRead:
         label_i18n_key=d.label_i18n_key, help_i18n_key=d.help_i18n_key or info.get("help_i18n_key", ""),
         scopes_allowed=list(d.scopes_allowed), sensitive=d.sensitive, requires_restart=d.requires_restart,
         help=info.get("help"), affects=info.get("affects"), affects_i18n_key=info.get("affects_i18n_key"),
+        group_i18n_key=group_i18n_key(d.group),
     )
 
 

@@ -7,6 +7,7 @@ Settings UI always has something to show and translations can be added without c
 `test_every_setting_has_help` keeps this complete as settings are added.
 """
 
+import re
 from typing import Optional
 
 # key -> (help, affects)
@@ -151,7 +152,7 @@ HELP: dict[str, tuple[str, str]] = {
     "employees.after_exit.categories": ("Which hiring data moves to the Recycle bin on exit.", "Exits, Recycle bin"),
     "employees.on_onboarding_complete": ("When onboarding completes: 'approve' = the agent prepares the employee and HR approves with one click; 'automatic' = created straight away.", "Onboarding > Mark as joined, Employees"),
     "employees.email.domain": ("The domain of company email addresses (e.g. yourcompany.com). Empty = the domain your admins sign in with.", "New employees' company email"),
-    "employees.email.pattern": ("How a company email address is made, e.g. {first}.{last} -> kishore.gunda.", "New employees' company email"),
+    "employees.email.pattern": ("How a company email address is made, e.g. {first}.{last} -> asha.verma.", "New employees' company email"),
     "employees.email.fallbacks": ("Patterns tried when the first address is taken, e.g. {first}.{l}, {first}.{last}{n}.", "New employees' company email"),
     "employees.default_roles": ("App roles every new employee gets.", "New employees' app account"),
     "employees.role_rules": ("Extra roles by designation or department, e.g. designation contains 'Interviewer' -> Interviewer.", "New employees' app account"),
@@ -247,10 +248,17 @@ HELP: dict[str, tuple[str, str]] = {
 
 
 def help_for(key: str) -> Optional[dict]:
+    """Part 35.1: the English text stays the fallback; the screens show the bundle text under the i18n keys
+    (frontend/src/i18n/pages/settingHelp*.ts, EN generated from this file by scripts/gen_setting_i18n.py)."""
     entry = HELP.get(key)
     if entry is None:
         return None
-    return {"help": entry[0], "affects": entry[1], "help_i18n_key": f"settings.help.{key}", "affects_i18n_key": f"settings.affects.{key}"}
+    return {"help": entry[0], "affects": entry[1], "help_i18n_key": f"settingHelp.{key}", "affects_i18n_key": f"settingAffects.{key}"}
+
+
+def group_i18n_key(group: str) -> str:
+    """Part 35.4: "AI Intelligence limits" -> "settingGroup.ai_intelligence_limits" (group names come from the registry)."""
+    return "settingGroup." + re.sub(r"[^a-z0-9]+", "_", (group or "general").lower()).strip("_")
 
 
 def missing_help(keys) -> list[str]:
