@@ -17,7 +17,6 @@ Blocked (plain explanation) when an offer was signed or the person is already an
 
 import secrets
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Optional
 
 from sqlalchemy import event, false, or_, select
@@ -221,32 +220,27 @@ def restore(db: Session, tenant, candidate: Candidate, *, actor: str) -> dict:
 # ---------------------------------------------------------------- step 2: permanent delete
 
 def _remove_files(db: Session, candidate: Candidate, app_ids: list) -> int:
-    from app.bgv.storage import UPLOAD_DIR as BGV_DIR
-    from app.candidates.storage import PHOTO_UPLOAD_DIR, UPLOAD_DIR
     from app.models.bgv_document import BgvDocument
-
-    paths = []
-    if candidate.resume_path:
-        paths.append(Path(UPLOAD_DIR) / candidate.resume_path)
-    if candidate.photo_path:
-        paths.append(Path(PHOTO_UPLOAD_DIR) / candidate.photo_path)
     from app.models.candidate_document import CandidateDocument  # Part 18.16 joining documents
-    from app.recruitment.joining_docs import UPLOAD_DIR as DOCS_DIR
+    from app.platform.files import store as files  # Part 37.4: the company's own files
 
+    targets = []
+    if candidate.resume_path:
+        targets.append(("resumes", candidate.resume_path))
+    if candidate.photo_path:
+        targets.append(("candidate-photos", candidate.photo_path))
     for (fp,) in db.query(CandidateDocument.file_path).filter(CandidateDocument.application_id.in_(app_ids or [None])):
-        paths.append(DOCS_DIR / fp)
+        targets.append(("joining-docs", fp))
     for rel in (candidate.custom_fields or {}).get("payslips", []):  # Part 18.12 salary form payslips
-        paths.append(Path(UPLOAD_DIR).parent / "salary-payslips" / rel)
+        targets.append(("salary-payslips", rel))
     for (fp,) in db.query(BgvDocument.file_path).execution_options(**{INCLUDE_REMOVED: True}).filter(BgvDocument.application_id.in_(app_ids or [None])):
         if fp:
-            paths.append(Path(BGV_DIR) / fp)
+            targets.append(("bgv", fp))
     removed = 0
-    for p in paths:
+    for kind, name in targets:
         try:
-            if p.is_file():
-                p.unlink()
-                removed += 1
-        except OSError:
+            removed += files.delete(kind, name)
+        except (OSError, ValueError):
             pass
     return removed
 

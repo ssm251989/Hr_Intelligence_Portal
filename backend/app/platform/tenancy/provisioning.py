@@ -393,7 +393,8 @@ def export_tenant(slug: str, out_path: str) -> dict:
     """Every tenant-owned row, one JSONL file per table, plus a manifest. Secrets travel
     ENCRYPTED under this installation's master key -- the target re-keys or re-enters them
     (see docs/ops/runbook.md). Uploaded files live in object storage under
-    tenants/{tenant_id}/ and are copied with the storage tool, not inside this archive."""
+    <tenant_id>/ of the file store (Part 37.4, uploads/<tenant_id>/ by default) and are copied with it, not inside
+    this archive."""
     cp_db = ControlPlaneSessionLocal()
     try:
         tenant = cp_db.query(Tenant).filter(Tenant.slug == slug).first()

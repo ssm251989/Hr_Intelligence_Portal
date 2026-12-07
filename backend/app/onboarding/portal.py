@@ -28,7 +28,7 @@ from app.platform.settings.resolver import SettingContext, SettingsService
 from app.platform.tenancy.context import TenantContext
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent.parent
-UPLOAD_DIR = BACKEND_ROOT / "uploads" / "onboarding"
+UPLOAD_DIR = BACKEND_ROOT / "uploads" / "onboarding"  # before Part 37.4; new files: platform.files.store
 
 
 class PortalAuthError(Exception):
@@ -218,9 +218,9 @@ class PreboardingPortal:
             ensure_clean(file_bytes)  # Part 13: AV scan before anything touches disk
         except UploadRejectedError as exc:
             raise PortalValidationError(str(exc)) from exc
-        UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-        filename = f"{uuid.uuid4()}.{extension.lstrip('.').lower() or 'bin'}"
-        (UPLOAD_DIR / filename).write_bytes(file_bytes)
+        from app.platform.files import store as files  # Part 37.4: <tenant_id>/onboarding/<name>
+
+        filename = files.save("onboarding", file_bytes, ext=extension.lstrip(".").lower() or "bin", tenant_id=self.tenant.tenant_id)
         document = PreboardingDocument(tenant_id=self.tenant.tenant_id, case_id=case.id, document_type_code=document_type_code, file_path=filename)
         self.db.add(document)
         self._touch(case)

@@ -310,7 +310,7 @@ def documents_done(db: Session, tenant, case: PreboardingCase) -> bool:
 
 
 def upload_document(db: Session, tenant, case: PreboardingCase, code: str, data: bytes, filename: str) -> dict:
-    from app.onboarding.portal import UPLOAD_DIR
+    from app.platform.files import store as files  # Part 37.4: <tenant_id>/onboarding/<name>
 
     allowed = {d["code"]: d for d in document_list(db, tenant)}
     if code not in allowed:
@@ -322,9 +322,7 @@ def upload_document(db: Session, tenant, case: PreboardingCase, code: str, data:
     max_mb = allowed[code].get("max_mb") or 10
     if len(data) > max_mb * 1024 * 1024:
         raise ValueError(f"The file is too big - at most {max_mb} MB.")
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    name = f"{uuid.uuid4()}.{ext}"
-    (UPLOAD_DIR / name).write_bytes(data)
+    name = files.save("onboarding", data, ext=ext, tenant_id=tenant.tenant_id)
     db.add(PreboardingDocument(tenant_id=tenant.tenant_id, case_id=case.id, document_type_code=code, file_path=name))
     if case.status == "invited":
         case.status = "in_progress"

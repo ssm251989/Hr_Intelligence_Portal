@@ -519,19 +519,17 @@ def apply_signed_version(db: Session, tenant, offer: Offer, *, actor: str) -> di
 # ---------------------------------------------------------------- PDFs per version
 
 def version_pdf(db: Session, tenant, offer: Offer, version_no: int) -> Optional[bytes]:
-    from pathlib import Path
-
-    from app.offers.esign import _company, build_pdf
+    from app.offers.esign import _company, build_pdf, signed_pdf_bytes
 
     if version_no == (offer.version_no or 1):
-        if offer.signed and offer.signed_pdf_path and Path(offer.signed_pdf_path).exists():
-            return Path(offer.signed_pdf_path).read_bytes()
-        return build_pdf(offer, _company(db, tenant), db, tenant)
+        data = signed_pdf_bytes(offer.signed_pdf_path) if offer.signed else None
+        return data if data is not None else build_pdf(offer, _company(db, tenant), db, tenant)
     r = db.query(OfferVersion).filter(OfferVersion.offer_id == offer.id, OfferVersion.version_no == version_no).first()
     if r is None or not r.letter_html:  # a revision still waiting for approval has no letter yet
         return None
-    if r.signed_pdf_path and Path(r.signed_pdf_path).exists():
-        return Path(r.signed_pdf_path).read_bytes()
+    data = signed_pdf_bytes(r.signed_pdf_path)
+    if data is not None:
+        return data
     shim = type("V", (), {"offer_letter_text": r.letter_html or "", "signed_at": r.signed_at, "signed_name": r.signed_name,
                           "sign_method": r.sign_method, "signed_ip": r.signed_ip, "id": f"{offer.id} v{r.version_no}",
                           "version_no": r.version_no, "created_at": getattr(r, "created_at", None)})()

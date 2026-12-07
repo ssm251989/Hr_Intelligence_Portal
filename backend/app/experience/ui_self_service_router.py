@@ -178,7 +178,7 @@ def review(request_id: UUID, body: ReviewIn, db: Session = Depends(get_db), curr
 
 @router.get("/separations/{separation_id}/resignation-letter")
 def resignation_letter(separation_id: UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    from app.employees.exit_checklist import UPLOADS
+    from app.employees.exit_checklist import upload_path
 
     tenant = require_current_tenant()
     s = db.get(Separation, separation_id)
@@ -189,7 +189,7 @@ def resignation_letter(separation_id: UUID, db: Session = Depends(get_db), curre
     if not (has_permission(db, tenant, current_user, "separation.case.view") or (boss is not None and boss.id == current_user.id)
             or (e is not None and e.user_id == current_user.id)):
         raise HTTPException(status_code=404, detail="Not found.")
-    path = UPLOADS / s.resignation_letter_ref
+    path = upload_path(s.resignation_letter_ref)
     if not path.exists():
         raise HTTPException(status_code=404, detail="Not found.")
     return FileResponse(path)

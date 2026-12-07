@@ -36,6 +36,14 @@ class Settings:
     TENANT_DB_MAX_OVERFLOW: int = int(os.getenv("TENANT_DB_MAX_OVERFLOW", "2"))
     TENANT_DB_IDLE_CLOSE_SECONDS: int = int(os.getenv("TENANT_DB_IDLE_CLOSE_SECONDS", "600"))
     TENANT_DB_MAX_ENGINES: int = int(os.getenv("TENANT_DB_MAX_ENGINES", "64"))
+    # Part 37.4: where company files live -- "local" (a folder, default) or "s3" (an S3-compatible bucket: AWS S3,
+    # MinIO, the client's own storage). Inside it every file is <tenant_id>/<kind>/<name>.
+    FILE_STORAGE: str = os.getenv("FILE_STORAGE", "local").strip().lower()
+    FILE_STORAGE_ROOT: str = os.getenv("FILE_STORAGE_ROOT", "")  # local: the folder (default backend/uploads)
+    FILE_STORAGE_S3_BUCKET: str = os.getenv("FILE_STORAGE_S3_BUCKET", "")
+    FILE_STORAGE_S3_ENDPOINT: str = os.getenv("FILE_STORAGE_S3_ENDPOINT", "")  # empty = AWS; e.g. http://127.0.0.1:9000 for MinIO
+    FILE_STORAGE_S3_REGION: str = os.getenv("FILE_STORAGE_S3_REGION", "ap-south-1")
+    FILE_STORAGE_S3_PREFIX: str = os.getenv("FILE_STORAGE_S3_PREFIX", "")  # keys go under this prefix in the bucket
     # development | staging | production -- destructive tools (hrctl data reset) refuse to run in production
     ENV: str = os.getenv("ENV", "development")
     # platform/secrets/store.py's backend selector; MASTER_KEY wraps DbEncryptedSecretStore's

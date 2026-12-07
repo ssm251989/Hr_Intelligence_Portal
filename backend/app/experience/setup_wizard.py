@@ -208,16 +208,16 @@ def _keep_upload(tenant: TenantContext, data: bytes, filename: str) -> None:
     """The uploaded file itself is kept in storage (the storage connection, else local disk)."""
     import uuid as _uuid
 
-    from app.experience.media_router import MEDIA_DIR, _storage
+    from app.experience.media_router import _storage
 
     ext = filename.rsplit(".", 1)[-1].lower()
     key = f"imports/{tenant.tenant_id}/{_uuid.uuid4()}.{ext}"
     storage = _storage()
     if storage is not None and getattr(storage.put(key, data, "application/octet-stream"), "success", False):
         return
-    path = MEDIA_DIR.parent / key
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
+    from app.platform.files import store as files  # Part 37.4: the company's own folder
+
+    files.save("imports", data, name=key.split("/", 2)[2], tenant_id=tenant.tenant_id)
 
 
 def skip(db: Session, tenant: TenantContext, step: str, *, actor: str, undo: bool = False) -> dict:

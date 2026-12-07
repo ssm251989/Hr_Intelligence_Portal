@@ -28,6 +28,7 @@ MAX_BYTES = 20 * 1024 * 1024
 MIN_LETTERS = 80  # less than this = no readable text (a scanned PDF)
 POLICY_DIR = Path(__file__).resolve().parent.parent.parent / "uploads" / "policies"
 STORAGE_PREFIX = "storage:"
+FILES_PREFIX = "files:"  # Part 37.4: in the company's own folder of the file store (<tenant_id>/policies/<name>)
 LIVE = ("processing", "active", "failed")  # shown in the list; retired/deleted are history
 
 
@@ -91,10 +92,9 @@ def _store(tenant: TenantContext, data: bytes, ext: str) -> str:
         result = storage.put(key, data, TYPES[ext])
         if getattr(result, "success", False):
             return STORAGE_PREFIX + key
-    target = POLICY_DIR.parent / key
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(data)
-    return key
+    from app.platform.files import store as files
+
+    return FILES_PREFIX + files.save("policies", data, ext=ext, tenant_id=tenant.tenant_id)
 
 
 def read_file(path: str) -> bytes:
@@ -103,7 +103,11 @@ def read_file(path: str) -> bytes:
         if storage is None:
             raise PolicyError("The storage connection that holds this file isn't available.")
         return storage.get(path[len(STORAGE_PREFIX):])
-    return (POLICY_DIR.parent / path).read_bytes()
+    if path.startswith(FILES_PREFIX):
+        from app.platform.files import store as files
+
+        return files.read("policies", path[len(FILES_PREFIX):])
+    return (POLICY_DIR.parent / path).read_bytes()  # before Part 37.4: uploads/policies/<tenant>/...
 
 
 def _remove_file(path: Optional[str]) -> None:
@@ -114,6 +118,10 @@ def _remove_file(path: Optional[str]) -> None:
             storage = _storage()
             if storage is not None:
                 storage.delete(path[len(STORAGE_PREFIX):])
+        elif path.startswith(FILES_PREFIX):
+            from app.platform.files import store as files
+
+            files.delete("policies", path[len(FILES_PREFIX):])
         else:
             (POLICY_DIR.parent / path).unlink(missing_ok=True)
     except Exception:  # noqa: BLE001 -- a file that can't be removed must not block the delete
