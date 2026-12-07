@@ -26,6 +26,13 @@ def get_published_template(db: Session, tenant_id: UUID, key: str, *, channel: s
         .order_by(MessageTemplate.version.desc())
         .first()
     )
+    if template is None and channel == "email" and locale == "en":
+        # Part 37: a built-in template (interview scheduling) the company does not have yet -> made for it now
+        from app.platform.comms.builtin_templates import ensure_builtin
+
+        has_any = db.query(MessageTemplate.id).filter(MessageTemplate.tenant_id == tenant_id, MessageTemplate.key == key).first()
+        if has_any is None:
+            template = ensure_builtin(db, tenant_id, key)
     if template is None:
         raise TemplateNotFoundError(f"No published {channel}/{locale} template for key: {key}")
     return template

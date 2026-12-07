@@ -11,6 +11,7 @@ from app.models.audit_log import AuditLog
 from app.models.candidate import Candidate
 from app.models.hr_inbound_email import HrInboundEmail
 from app.models.hr_integration import HrIntegration
+from app.platform.tenancy.context import TENANT_1_ID
 
 
 def _connect_hr_smtp_and_imap(db_session) -> HrIntegration:
@@ -192,6 +193,8 @@ def test_scheduled_hr_inbox_poll_runs_the_real_poll_when_configured(db_session, 
 
     monkeypatch.setattr(imap_poll, "_connect", lambda hr_integration: FakeImapConnection({1: raw}))
     monkeypatch.setattr(local_import_scheduler, "SessionLocal", lambda: _NonClosingSessionProxy(db_session))
+    # Part 37.1: the tick loops over every company; this test shares ONE session, so only tenant #1 here
+    monkeypatch.setattr(local_import_scheduler, "_active_companies", lambda: [(TENANT_1_ID, "ctd-techs", "dedicated_db")])
 
     local_import_scheduler._run_scheduled_hr_inbox_poll()
 
@@ -209,6 +212,8 @@ def test_scheduled_hr_inbox_poll_is_a_noop_when_imap_not_configured(db_session, 
         db_session.commit()
 
     monkeypatch.setattr(local_import_scheduler, "SessionLocal", lambda: _NonClosingSessionProxy(db_session))
+    # Part 37.1: the tick loops over every company; this test shares ONE session, so only tenant #1 here
+    monkeypatch.setattr(local_import_scheduler, "_active_companies", lambda: [(TENANT_1_ID, "ctd-techs", "dedicated_db")])
 
     local_import_scheduler._run_scheduled_hr_inbox_poll()  # must not raise, must not connect
 
@@ -216,6 +221,8 @@ def test_scheduled_hr_inbox_poll_is_a_noop_when_imap_not_configured(db_session, 
 def test_scheduled_hr_inbox_poll_catches_imap_error_without_crashing(db_session, monkeypatch):
     _connect_hr_smtp_and_imap(db_session)
     monkeypatch.setattr(local_import_scheduler, "SessionLocal", lambda: _NonClosingSessionProxy(db_session))
+    # Part 37.1: the tick loops over every company; this test shares ONE session, so only tenant #1 here
+    monkeypatch.setattr(local_import_scheduler, "_active_companies", lambda: [(TENANT_1_ID, "ctd-techs", "dedicated_db")])
     monkeypatch.setattr(
         imap_poll, "_connect",
         lambda hr_integration: (_ for _ in ()).throw(imap_poll.ImapError("mailbox unreachable")),

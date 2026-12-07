@@ -28,9 +28,12 @@ TestingSessionLocal = sessionmaker(bind=engine)
 
 @pytest.fixture(autouse=True)
 def _isolate_uploads(tmp_path, monkeypatch):
-    monkeypatch.setattr("app.candidates.storage.UPLOAD_DIR", tmp_path / "resumes")
-    monkeypatch.setattr("app.candidates.storage.PHOTO_UPLOAD_DIR", tmp_path / "candidate-photos")
+    # Part 37.4: every company file goes through app.platform.files.store (<root>/<tenant_id>/<kind>/<name>)
+    monkeypatch.setattr("app.platform.files.store.ROOT", tmp_path / "files")
     monkeypatch.setattr("app.onboarding.portal.UPLOAD_DIR", tmp_path / "onboarding")
+    monkeypatch.setattr("app.recruitment.joining_docs.UPLOAD_DIR", tmp_path / "joining-docs")
+    monkeypatch.setattr("app.experience.media_router.MEDIA_DIR", tmp_path / "media")
+    monkeypatch.setattr("app.employees.exit_checklist.UPLOADS", tmp_path / "exit")
     monkeypatch.setattr("app.copilot.policies.POLICY_DIR", tmp_path / "policies")
     monkeypatch.setattr("app.copilot.policies._storage", lambda: None)
     # Part G's ready-to-upload/already-uploaded roots are DB-configured (local_import_

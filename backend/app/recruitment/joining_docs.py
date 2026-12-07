@@ -12,7 +12,6 @@ run either way. Nothing is ever marked approved by the agent -- HR approves.
 """
 
 import re
-import uuid
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
@@ -29,7 +28,15 @@ from app.candidates.names import given_name as _given  # fix 2026-10-05: first /
 FORM_ACTION = "joining_documents_form"
 FORM_TTL_DAYS = 21
 BACKEND_ROOT = Path(__file__).resolve().parent.parent.parent
-UPLOAD_DIR = BACKEND_ROOT / "uploads" / "joining-docs"
+UPLOAD_DIR = BACKEND_ROOT / "uploads" / "joining-docs"  # before Part 37.4 ("<tenant>/<name>"); new files: platform.files.store
+KIND = "joining-docs"
+
+
+def file_path(stored: str) -> Path:
+    """A joining document's file (the company's folder of the file store; older files under uploads/joining-docs)."""
+    from app.platform.files import store as files
+
+    return files.local_path(KIND, stored)
 TYPES = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
 # joining document -> BGV document type (copied into BGV when HR approves)
 TO_BGV = {"pan": "pan", "aadhaar": "aadhaar", "education": "degree", "experience": "experience"}
@@ -179,12 +186,11 @@ def save_upload(db: Session, tenant, application: Application, code: str, filena
         raise ValueError(f"Please upload one of: {', '.join(t.upper() for t in spec.get('types', []))}.")
     if len(data) > int(spec.get("max_mb", 5)) * 1024 * 1024:
         raise ValueError(f"That file is larger than {spec.get('max_mb', 5)} MB.")
-    folder = UPLOAD_DIR / str(tenant.tenant_id)
-    folder.mkdir(parents=True, exist_ok=True)
-    name = f"{uuid.uuid4()}.{ext}"
-    (folder / name).write_bytes(data)
+    from app.platform.files import store as files  # Part 37.4: <tenant_id>/joining-docs/<name>
+
+    name = files.save(KIND, data, ext=ext, tenant_id=tenant.tenant_id)
     doc = CandidateDocument(tenant_id=tenant.tenant_id, application_id=application.id, doc_code=code, label=spec["label"],
-                            file_path=f"{tenant.tenant_id}/{name}", original_name=filename[:200], content_type=TYPES[ext], size_bytes=len(data))
+                            file_path=name, original_name=filename[:200], content_type=TYPES[ext], size_bytes=len(data))
     db.add(doc)
     db.commit()
     check_document(db, tenant, doc)
@@ -198,7 +204,7 @@ def _text_of(doc: CandidateDocument) -> str:
     from app.bgv.document_extraction import extract_bgv_text
 
     try:
-        return extract_bgv_text((UPLOAD_DIR / doc.file_path).read_bytes(), doc.original_name or doc.file_path)
+        return extract_bgv_text(file_path(doc.file_path).read_bytes(), doc.original_name or doc.file_path)
     except Exception:  # noqa: BLE001
         return ""
 
@@ -314,19 +320,15 @@ def request_reupload(db: Session, tenant, application: Application, *, actor: st
 
 def move_to_bgv(db: Session, tenant, application: Application, *, actor: str) -> bool:
     """All documents approved -> BGV starts, with the matching documents already in it."""
-    import shutil
-
-    from app.bgv.storage import UPLOAD_DIR as BGV_DIR
+    from app.bgv.storage import save_bgv_file
     from app.models.bgv_document import BgvDocument
 
     for d in db.query(CandidateDocument).filter(CandidateDocument.application_id == application.id, CandidateDocument.hr_status == "approved",
                                                 CandidateDocument.doc_code.in_(list(TO_BGV))):
-        src = UPLOAD_DIR / d.file_path
+        src = file_path(d.file_path)
         if not src.is_file():
             continue
-        BGV_DIR.mkdir(parents=True, exist_ok=True)
-        name = f"{uuid.uuid4()}{src.suffix}"
-        shutil.copyfile(src, BGV_DIR / name)
+        name = save_bgv_file(src.read_bytes(), src.suffix.lstrip("."))  # Part 37.4: the company's own BGV folder
         db.add(BgvDocument(tenant_id=tenant.tenant_id, application_id=application.id, doc_type=TO_BGV[d.doc_code], file_path=name))
     previous = application.status
     application.status = "bgv_requested"

@@ -139,7 +139,7 @@ def get_file(tenant_id: UUID, name: str, db: Session = Depends(get_db), current_
     rows = db.query(ClearanceItem).filter(ClearanceItem.tenant_id == tenant.tenant_id, cast(ClearanceItem.details_json, Text).contains(ref)).all()
     if not rows or not _can_see(db, _sep(db, rows[0].separation_id), current_user):
         raise HTTPException(status_code=404, detail="Not found.")
-    path = xc.UPLOADS / str(tenant_id) / name
+    path = xc.upload_path(f"{tenant_id}/{name}")
     if not path.exists():
         raise HTTPException(status_code=404, detail="Not found.")
     return FileResponse(path)

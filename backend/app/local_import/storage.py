@@ -15,19 +15,12 @@ from sqlalchemy.orm import Session
 
 from app.candidates.router import ALLOWED_EXTENSIONS
 from app.models.local_import_settings import LocalImportSettings
+from app.platform.tenancy.company_row import company_row
 
 
 def get_local_import_settings(db: Session) -> LocalImportSettings:
-    """The singleton settings row (id=1), seeded by migration c8a1f4d7e6b2. Defensively
-    creates it if somehow missing (e.g. a test DB that ran migrations before this table
-    existed) rather than crashing the scan outright."""
-    settings_row = db.get(LocalImportSettings, 1)
-    if settings_row is None:
-        settings_row = LocalImportSettings(id=1)
-        db.add(settings_row)
-        db.commit()
-        db.refresh(settings_row)
-    return settings_row
+    """The current company's settings row (Part 37.1: one per company), made the first time it is needed."""
+    return company_row(db, LocalImportSettings)
 
 
 def get_configured_roots(db: Session) -> Optional[tuple[Path, Path]]:

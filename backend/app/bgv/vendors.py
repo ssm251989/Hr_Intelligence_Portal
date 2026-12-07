@@ -32,8 +32,9 @@ from app.models.job_role import JobRole
 
 OPEN = ("assigned", "in_progress", "report_received")
 BULK_INLINE = 20
-REPORT_DIR = Path(__file__).resolve().parent.parent.parent / "uploads" / "bgv" / "vendor-reports"
-EXPORT_DIR = Path(__file__).resolve().parent.parent.parent / "uploads" / "exports"
+# Part 37.4: vendor reports and Download-all ZIPs are company files (app.platform.files.store)
+REPORTS = "bgv-vendor-reports"
+EXPORTS = "exports"
 
 
 class VendorError(ValueError):
@@ -62,7 +63,7 @@ def documents(db: Session, application: Application) -> list[dict]:
     from app.bgv.storage import resolve_bgv_path
     from app.models.bgv_document import BgvDocument
     from app.models.candidate_document import CandidateDocument
-    from app.recruitment.joining_docs import UPLOAD_DIR as JOINING_DIR
+    from app.platform.files import store as files
 
     out = []
     for d in db.query(BgvDocument).filter(BgvDocument.application_id == application.id).all():
@@ -71,7 +72,7 @@ def documents(db: Session, application: Application) -> list[dict]:
             out.append({"id": f"b-{d.id}", "type": d.doc_type, "label": d.doc_type.replace("_", " ").title(), "path": p, "ext": p.suffix.lstrip(".") or "pdf",
                         "status": d.validation_status})
     for d in db.query(CandidateDocument).filter(CandidateDocument.application_id == application.id).all():
-        p = JOINING_DIR / d.file_path
+        p = files.local_path("joining-docs", d.file_path)
         ext = (Path(d.original_name).suffix.lstrip(".") if d.original_name else "") or p.suffix.lstrip(".") or "pdf"
         out.append({"id": f"j-{d.id}", "type": d.doc_code, "label": d.label or d.doc_code.replace("_", " ").title(), "path": p, "ext": ext,
                     "status": d.hr_status})
@@ -131,9 +132,9 @@ def bulk_export(tenant_id, export_id: str, app_ids: list, actor: str) -> None:
     try:
         apps = db.query(Application).filter(Application.id.in_(app_ids)).all()
         data, counts = build_zip(db, apps)
-        folder = EXPORT_DIR / str(tenant_id)
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"bgv-{export_id}.zip").write_bytes(data)
+        from app.platform.files import store as files
+
+        files.save(EXPORTS, data, name=f"bgv-{export_id}.zip", tenant_id=tenant_id)
         db.add(OutboundMessage(tenant_id=tenant_id, channel="in_app", purpose="recruitment.bgv", to_addresses=[actor], status="sent",
                                subject=f"Your BGV download is ready ({counts['candidates']} candidates, {counts['files']} files)",
                                body_ref=f"/api/v1/ui/bgv/exports/{export_id}", related_entity_type="bgv_export"))
@@ -144,8 +145,10 @@ def bulk_export(tenant_id, export_id: str, app_ids: list, actor: str) -> None:
 
 
 def export_path(tenant, export_id: str) -> Optional[Path]:
-    p = EXPORT_DIR / str(tenant.tenant_id) / f"bgv-{_safe(export_id)}.zip"
-    return p if p.exists() else None
+    from app.platform.files import store as files
+
+    p = files.local_path(EXPORTS, f"bgv-{_safe(export_id)}.zip", tenant.tenant_id)
+    return p if p.is_file() else None
 
 
 # ---- vendors ----
@@ -299,10 +302,9 @@ def upload_report(db: Session, tenant, a: BgvAssignment, data: bytes, filename: 
         raise VendorError("Please upload the report as PDF, Word, Excel, ZIP or an image.")
     if len(data) > 20 * 1024 * 1024:
         raise VendorError("The report is larger than 20 MB.")
-    folder = REPORT_DIR / str(tenant.tenant_id)
-    folder.mkdir(parents=True, exist_ok=True)
-    stored = f"{tenant.tenant_id}/{uuid.uuid4()}.{ext}"
-    (REPORT_DIR / stored).write_bytes(data)
+    from app.platform.files import store as files
+
+    stored = files.save(REPORTS, data, ext=ext, tenant_id=tenant.tenant_id)
     a.report_path, a.report_name, a.report_note = stored, filename[:200], (note or "").strip()[:2000] or None
     a.report_uploaded_at, a.status = _now(), "report_received"
     db.commit()
@@ -323,8 +325,10 @@ def upload_report(db: Session, tenant, a: BgvAssignment, data: bytes, filename: 
 def report_file(a: BgvAssignment) -> Optional[Path]:
     if not a.report_path:
         return None
-    p = REPORT_DIR / a.report_path
-    return p if p.exists() else None
+    from app.platform.files import store as files
+
+    p = files.local_path(REPORTS, a.report_path)
+    return p if p.is_file() else None
 
 
 # ---- reminders ----

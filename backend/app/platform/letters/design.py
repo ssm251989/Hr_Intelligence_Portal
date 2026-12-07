@@ -61,7 +61,7 @@ def _hex(colour: str) -> tuple[int, int, int]:
 
 def media_bytes(db: Session, tenant, key: str) -> Optional[bytes]:
     """A company media file (logo, signature) as bytes -- local folder or the storage connection."""
-    from app.experience.media_router import MEDIA_DIR, STORAGE_PREFIX, _storage
+    from app.experience.media_router import STORAGE_PREFIX, _storage, media_path
     from app.models.experience import TenantMedia
 
     row = db.query(TenantMedia).filter(TenantMedia.tenant_id == tenant.tenant_id, TenantMedia.media_key == key).first()
@@ -71,7 +71,7 @@ def media_bytes(db: Session, tenant, key: str) -> Optional[bytes]:
         if row.file_path.startswith(STORAGE_PREFIX):
             storage = _storage()
             return storage.get(row.file_path[len(STORAGE_PREFIX):]) if storage is not None else None
-        p = MEDIA_DIR / row.file_path
+        p = media_path(row.file_path)
         return p.read_bytes() if p.is_file() else None
     except Exception:  # noqa: BLE001 -- a letter never fails over a missing logo
         return None

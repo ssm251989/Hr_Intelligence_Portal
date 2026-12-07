@@ -136,18 +136,11 @@ def _job(cp_db, tenant_id, step: str, status: str, log: str = "") -> None:
 
 
 def tenant_session(tenant: Tenant):
-    """A session on the tenant's own database with the runtime (RLS-subject) role."""
-    from sqlalchemy.orm import sessionmaker
+    """A session on the tenant's own database with the runtime (RLS-subject) role. Part 37.2: through the per-company
+    engine registry (one small pool per company, reused), never a new engine per call."""
+    from app.platform.tenancy.engines import registry
 
-    cp_db = ControlPlaneSessionLocal()
-    try:
-        dsn = settings.APP_DATABASE_URL if tenant.isolation == "shared_rls" or tenant.id == TENANT_1_ID else _store(cp_db).get(runtime_dsn_ref(tenant.id))
-    finally:
-        cp_db.close()
-    import app.core.database  # noqa: F401 -- its Session "after_begin" hook applies SET LOCAL app.tenant_id to this session too
-
-    engine = create_engine(dsn)
-    return sessionmaker(bind=engine)()
+    return registry.session_for(tenant)
 
 
 # ---- create ----
@@ -269,7 +262,19 @@ def _seed_tenant(tenant: Tenant, *, name: str, admin_email: Optional[str], confi
                 seed_default_template(db, ctx)
             except Exception as exc:  # the pipeline seed is a convenience, never a blocker
                 report.add("default_pipeline", "skipped", type(exc).__name__)
-            report.add("defaults", "ok", "org name, system roles, master types")
+            # Part 37.1: the company's own rows of the one-per-company settings tables (empty until set on screen)
+            from app.models.hr_integration import HrIntegration
+            from app.models.interview_scheduling_settings import InterviewSchedulingSettings
+            from app.models.local_import_settings import LocalImportSettings
+            from app.platform.tenancy.company_row import company_row
+
+            for model in (InterviewSchedulingSettings, HrIntegration, LocalImportSettings):
+                company_row(db, model)
+            from app.platform.comms.builtin_templates import ensure_all  # Part 37: interview scheduling emails
+
+            ensure_all(db, tenant.id)
+            db.commit()
+            report.add("defaults", "ok", "org name, system roles, master types, interview / HR mailbox / local import settings")
             if config_pack:
                 from app.platform.config_pack import import_pack
 
@@ -344,6 +349,9 @@ def delete_tenant(slug: str, *, confirm: Optional[str] = None, drop_database: bo
         cp_db.query(TenantDomain).filter(TenantDomain.tenant_id == tenant.id).delete()
         tenant.status = "deleted"
         cp_db.commit()
+        from app.platform.tenancy.engines import registry
+
+        registry.evict(tenant.id)  # Part 37.2: close its pool; a deleted company is never served again
         if drop_database and tenant.isolation == "dedicated_db":
             database = urlparse(admin_dsn_for(cp_db, tenant)).path.lstrip("/")
             engine = create_engine(settings.DATABASE_URL, isolation_level="AUTOCOMMIT")
@@ -389,7 +397,8 @@ def export_tenant(slug: str, out_path: str) -> dict:
     """Every tenant-owned row, one JSONL file per table, plus a manifest. Secrets travel
     ENCRYPTED under this installation's master key -- the target re-keys or re-enters them
     (see docs/ops/runbook.md). Uploaded files live in object storage under
-    tenants/{tenant_id}/ and are copied with the storage tool, not inside this archive."""
+    <tenant_id>/ of the file store (Part 37.4, uploads/<tenant_id>/ by default) and are copied with it, not inside
+    this archive."""
     cp_db = ControlPlaneSessionLocal()
     try:
         tenant = cp_db.query(Tenant).filter(Tenant.slug == slug).first()
@@ -461,21 +470,28 @@ def import_tenant(archive_path: str, *, isolation: str = "dedicated_db", region:
 # ---- migrate all ----
 
 
-def migrate_all(*, parallel: int = 1, notify: Callable[[str], None] = print) -> list[dict]:
-    """One `alembic upgrade head` per distinct tenant database (shared_rls tenants share
-    the installation DB, migrated once). Deleted/archived tenants are skipped."""
-    from concurrent.futures import ThreadPoolExecutor
-
+def migration_targets() -> dict[str, list[str]]:
+    """{admin DSN: [company slugs]} -- the installation database (tenant #1 + every shared_rls company, migrated once)
+    and each dedicated_db company's own database (Part 37.2)."""
     cp_db = ControlPlaneSessionLocal()
     try:
-        tenants = cp_db.query(Tenant).filter(Tenant.status.in_(("active", "suspended", "provisioning"))).all()
+        tenants = cp_db.query(Tenant).filter(Tenant.status.in_(("active", "suspended", "provisioning"))).order_by(Tenant.created_at).all()
         # The installation's own database is always a target -- on a first install there
         # are no tenants yet, but tenant #1 / shared tenants will live there.
         targets: dict[str, list[str]] = {settings.DATABASE_URL: ["(installation)"]}
         for tenant in tenants:
             targets.setdefault(admin_dsn_for(cp_db, tenant), []).append(tenant.slug)
+        return targets
     finally:
         cp_db.close()
+
+
+def migrate_all(*, parallel: int = 1, notify: Callable[[str], None] = print) -> list[dict]:
+    """One `alembic upgrade head` per distinct tenant database (shared_rls tenants share
+    the installation DB, migrated once). Deleted/archived tenants are skipped."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    targets = migration_targets()
 
     def _one(item):
         dsn, slugs = item

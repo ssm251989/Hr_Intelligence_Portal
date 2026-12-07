@@ -43,7 +43,7 @@ from app.models.candidate import Candidate
 from app.models.onboarding import OnboardingPlan, OnboardingTask, PreboardingCase, PreboardingDocument
 from app.models.user import User
 from app.onboarding import joiner_stage, plans
-from app.onboarding.portal import UPLOAD_DIR, PortalAuthError, PreboardingPortal
+from app.onboarding.portal import PortalAuthError, PreboardingPortal
 from app.platform.iam.authz import has_permission, require
 from app.platform.tenancy.context import require_current_tenant
 
@@ -456,8 +456,10 @@ def document_file(document_id: UUID, db: Session = Depends(get_db), current_user
     document = db.query(PreboardingDocument).filter(PreboardingDocument.tenant_id == tenant.tenant_id, PreboardingDocument.id == document_id).first()
     if document is None or not document.file_path:
         raise HTTPException(status_code=404, detail="We couldn't find that file.")
-    path = (UPLOAD_DIR / Path(document.file_path).name).resolve()
-    if not path.is_file() or UPLOAD_DIR.resolve() not in path.parents:
+    from app.platform.files import store as files  # Part 37.4: the company's own folder (older files: uploads/onboarding)
+
+    path = files.local_path("onboarding", Path(document.file_path).name, tenant.tenant_id)
+    if not path.is_file():
         raise HTTPException(status_code=404, detail="We couldn't find that file.")
     log_action(db, "preboarding_document", document.id, "document_viewed", current_user.email)
     return FileResponse(path)

@@ -28,6 +28,22 @@ class Settings:
     # or multi (kept in the code, not deployed -- section B). A deployment-shape choice,
     # not tenant data, per section A's own carve-out.
     TENANCY_MODE: str = os.getenv("TENANCY_MODE", "single")
+    # Part 37.2 (multi mode): a company is found by its host name <slug>.<suffix> (besides control_plane.tenant_domains),
+    # e.g. <slug>.localhost on this PC, <slug>.<domain> in the cloud. Comma-separated suffixes.
+    TENANT_HOST_SUFFIXES: tuple = tuple(s.strip().lower().lstrip(".") for s in os.getenv("TENANT_HOST_SUFFIXES", "localhost").split(",") if s.strip())
+    # Part 37.2: a connection pool per dedicated-database company -- small, closed when idle, capped in number.
+    TENANT_DB_POOL_SIZE: int = int(os.getenv("TENANT_DB_POOL_SIZE", "3"))
+    TENANT_DB_MAX_OVERFLOW: int = int(os.getenv("TENANT_DB_MAX_OVERFLOW", "2"))
+    TENANT_DB_IDLE_CLOSE_SECONDS: int = int(os.getenv("TENANT_DB_IDLE_CLOSE_SECONDS", "600"))
+    TENANT_DB_MAX_ENGINES: int = int(os.getenv("TENANT_DB_MAX_ENGINES", "64"))
+    # Part 37.4: where company files live -- "local" (a folder, default) or "s3" (an S3-compatible bucket: AWS S3,
+    # MinIO, the client's own storage). Inside it every file is <tenant_id>/<kind>/<name>.
+    FILE_STORAGE: str = os.getenv("FILE_STORAGE", "local").strip().lower()
+    FILE_STORAGE_ROOT: str = os.getenv("FILE_STORAGE_ROOT", "")  # local: the folder (default backend/uploads)
+    FILE_STORAGE_S3_BUCKET: str = os.getenv("FILE_STORAGE_S3_BUCKET", "")
+    FILE_STORAGE_S3_ENDPOINT: str = os.getenv("FILE_STORAGE_S3_ENDPOINT", "")  # empty = AWS; e.g. http://127.0.0.1:9000 for MinIO
+    FILE_STORAGE_S3_REGION: str = os.getenv("FILE_STORAGE_S3_REGION", "ap-south-1")
+    FILE_STORAGE_S3_PREFIX: str = os.getenv("FILE_STORAGE_S3_PREFIX", "")  # keys go under this prefix in the bucket
     # development | staging | production -- destructive tools (hrctl data reset) refuse to run in production
     ENV: str = os.getenv("ENV", "development")
     # platform/secrets/store.py's backend selector; MASTER_KEY wraps DbEncryptedSecretStore's

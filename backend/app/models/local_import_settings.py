@@ -1,11 +1,11 @@
-from sqlalchemy import Column, DateTime, Integer, Text, text
+from sqlalchemy import UniqueConstraint, Column, DateTime, Integer, Text, text
 
 from app.core.database import Base
 from app.platform.tenancy.mixins import TenantOwned
 
 
 class LocalImportSettings(Base, TenantOwned):
-    """Singleton row (always id=1) holding Part G's configurable ready-to-upload/already-
+    """One row per company (Part 37.1; was one per installation, id=1) holding Part G's configurable ready-to-upload/already-
     uploaded root paths -- absolute paths on the server machine, set once via the "Import
     from Source" wizard's Local Import configure step (see app/local_import/router.py).
     Both start null (unconfigured) until a recruiter sets them; the scheduled scan
@@ -17,6 +17,8 @@ class LocalImportSettings(Base, TenantOwned):
     """
 
     __tablename__ = "local_import_settings"
+    # Part 37.1: one row per company (was one per installation, id = 1)
+    __table_args__ = (UniqueConstraint("tenant_id", name="uq_local_import_settings_tenant"),)
 
     id = Column(Integer, primary_key=True)
     ready_to_upload_root = Column(Text, nullable=True)

@@ -30,7 +30,20 @@ from app.models.offer import Offer
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["offer-esign"])
-PDF_DIR = Path(__file__).resolve().parents[2] / "uploads" / "offers"
+FILES_PREFIX = "files:"  # Part 37.4: <tenant_id>/offers/<name> in the file store
+
+
+def signed_pdf_bytes(stored: Optional[str]) -> Optional[bytes]:
+    """The stamped PDF of a signed offer: a file-store name ("files:<name>") or an older absolute path."""
+    if not stored:
+        return None
+    if stored.startswith(FILES_PREFIX):
+        from app.platform.files import store as files
+
+        name = stored[len(FILES_PREFIX):]
+        return files.read("offers", name) if files.exists("offers", name) else None
+    p = Path(stored)
+    return p.read_bytes() if p.is_file() else None
 
 
 def ensure_token(offer: Offer) -> str:
@@ -345,10 +358,11 @@ def offer_sign(token: str, request: Request, full_name: str = Form(""), accept: 
     offer.signed = True
     db.commit()  # the signature is saved first; the stamped PDF must never block it
     try:
-        PDF_DIR.mkdir(parents=True, exist_ok=True)
-        path = PDF_DIR / f"{offer.id}-v{offer.version_no or 1}-signed.pdf"
-        path.write_bytes(build_pdf(offer, _company(db, tenant), db, tenant))
-        offer.signed_pdf_path = str(path)
+        from app.platform.files import store as files  # Part 37.4: the company's own folder
+
+        name = files.save("offers", build_pdf(offer, _company(db, tenant), db, tenant), name=f"{offer.id}-v{offer.version_no or 1}-signed.pdf",
+                          tenant_id=tenant.tenant_id)
+        offer.signed_pdf_path = FILES_PREFIX + name
         db.commit()
     except Exception:  # noqa: BLE001 -- the PDF link then builds it on demand
         db.rollback()
@@ -370,9 +384,8 @@ def offer_pdf(token: str, db: Session = Depends(get_db)):
     if offer is None:
         old = _replaced_pdf(db, token)
         return old if old is not None else Response(status_code=404)
-    if offer.signed and offer.signed_pdf_path and Path(offer.signed_pdf_path).exists():
-        data = Path(offer.signed_pdf_path).read_bytes()
-    else:
+    data = signed_pdf_bytes(offer.signed_pdf_path) if offer.signed else None
+    if data is None:
         data = build_pdf(offer, _company(db, require_current_tenant()), db, require_current_tenant())
     name = "offer-letter-signed.pdf" if offer.signed else "offer-letter.pdf"
     return Response(content=data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{name}"'})

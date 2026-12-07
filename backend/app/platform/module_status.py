@@ -169,7 +169,10 @@ def not_active_body(key: Optional[str]) -> dict:
 
 class ModuleActivationMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        key = reg.module_for_api(request.url.path, request.method)
+        from app.core.paths import app_path
+
+        path = app_path(request)  # Part 37: also behind the one-port app's /_api mount
+        key = reg.module_for_api(path, request.method)
         if key is not None:
             from app.platform.tenancy.context import get_current_tenant
 

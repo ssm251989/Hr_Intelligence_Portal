@@ -174,7 +174,17 @@ def status_by_token(token: str) -> dict:
 def status_of(row: SignupRequest) -> dict:
     return {"status": row.status, "company": row.company_name, "host": row.host or host_for(row.slug), "admin_email": row.admin_email,
             "modules": row.modules, "error": row.error if row.status == "failed" else None,
-            "sign_in_url": f"http://{row.host}" + (":5173" if settings.PLATFORM_DOMAIN == "localhost" else "") + "/login" if row.host else None}
+            "sign_in_url": f"http://{row.host}{_local_port()}/login" if row.host else None}
+
+
+def _local_port() -> str:
+    """On this PC (<slug>.localhost) the web app's port comes from FRONTEND_URL (5173 for `npm run dev`, the one-port
+    app's own port otherwise); a real platform domain has none."""
+    if settings.PLATFORM_DOMAIN != "localhost":
+        return ""
+    from urllib.parse import urlparse
+
+    return f":{urlparse(settings.FRONTEND_URL).port or 5173}"
 
 
 # ---------------------------------------------------------------- provision (background job)
@@ -246,9 +256,7 @@ def first_admin(tenant_id, slug: str, *, email: str, name: str, password_hash: s
                 except activation.ActivationError as exc:  # e.g. already active -> nothing to ask
                     log.info("sign-up %s activation: %s", slug, exc)
         finally:
-            bind = db.get_bind()
-            db.close()
-            bind.dispose()  # tenant_session makes its own engine: release its connections
+            db.close()  # Part 37.2: the session's connection goes back to the company's own pool
 
 
 # ---------------------------------------------------------------- welcome + mail

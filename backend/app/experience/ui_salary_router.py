@@ -206,10 +206,7 @@ PAYSLIP_MAX = 5 * 1024 * 1024
 @public_router.post("/{token}/payslip")
 async def payslip_upload(token: str, file: UploadFile = File(...), db: Session = Depends(get_db)):
     """Part 18.12: optional payslip (PDF/PNG/JPG, 5 MB) -- before the form is sent in. Kept under
-    uploads/salary-payslips and listed on the candidate (removed with the candidate, 17.15)."""
-    import uuid as _uuid
-    from pathlib import Path
-
+    uploads/<tenant_id>/salary-payslips and listed on the candidate (removed with the candidate, 17.15)."""
     tenant, _row, app = _resolve(db, token)
     ext = PAYSLIP_TYPES.get(file.content_type or "")
     if ext is None:
@@ -217,13 +214,12 @@ async def payslip_upload(token: str, file: UploadFile = File(...), db: Session =
     data = await file.read()
     if len(data) > PAYSLIP_MAX:
         raise HTTPException(status_code=400, detail="That file is larger than 5 MB.")
-    folder = Path(__file__).resolve().parent.parent.parent / "uploads" / "salary-payslips" / str(tenant.tenant_id)
-    folder.mkdir(parents=True, exist_ok=True)
-    name = f"{_uuid.uuid4()}.{ext}"
-    (folder / name).write_bytes(data)
+    from app.platform.files import store as files  # Part 37.4: <tenant_id>/salary-payslips/<name>
+
+    name = files.save("salary-payslips", data, ext=ext, tenant_id=tenant.tenant_id)
     cand = db.get(Candidate, app.candidate_id)
     fields = dict(cand.custom_fields or {})
-    fields["payslips"] = [*fields.get("payslips", []), f"{tenant.tenant_id}/{name}"][-6:]
+    fields["payslips"] = [*fields.get("payslips", []), name][-6:]
     cand.custom_fields = fields
     db.commit()
     return {"uploaded": True, "count": len(fields["payslips"])}

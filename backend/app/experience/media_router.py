@@ -38,6 +38,16 @@ LOGO_KEY = "brand.logo"
 LOGO_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/svg+xml": "svg"}
 LOGO_MAX_BYTES = 2 * 1024 * 1024
 STORAGE_PREFIX = "storage:"  # file_path of a file kept in the storage connection
+FILES_PREFIX = "files:"  # Part 37.4: in the company's own folder of the file store (<tenant_id>/media/<name>)
+
+
+def media_path(file_path: str) -> Path:
+    """A local media file (not the storage connection): the file store, or the pre-37.4 uploads/media/<tenant>/..."""
+    if file_path.startswith(FILES_PREFIX):
+        from app.platform.files import store as files
+
+        return files.local_path("media", file_path[len(FILES_PREFIX):])
+    return MEDIA_DIR / file_path
 
 
 def _storage():
@@ -115,16 +125,16 @@ async def upload_media(key: str, file: UploadFile = File(...), title: Optional[s
         if getattr(result, "success", False):
             stored_path = f"{STORAGE_PREFIX}media/{tenant.tenant_id}/{filename}"
     if stored_path is None:
-        folder = MEDIA_DIR / str(tenant.tenant_id)
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / filename).write_bytes(data)
+        from app.platform.files import store as files
+
+        stored_path = FILES_PREFIX + files.save("media", data, name=filename, tenant_id=tenant.tenant_id)
 
     row = db.query(TenantMedia).filter(TenantMedia.tenant_id == tenant.tenant_id, TenantMedia.media_key == key).first()
     old_path = row.file_path if row else None
     if row is None:
         row = TenantMedia(tenant_id=tenant.tenant_id, media_key=key)
         db.add(row)
-    row.file_path = stored_path or f"{tenant.tenant_id}/{filename}"
+    row.file_path = stored_path
     row.content_type = file.content_type
     row.size_bytes = len(data)
     row.title = title
@@ -146,6 +156,11 @@ def _remove_file(path: Optional[str]) -> None:
                 storage.delete(path[len(STORAGE_PREFIX):])
             except Exception:  # noqa: BLE001
                 pass
+        return
+    if path.startswith(FILES_PREFIX):
+        from app.platform.files import store as files
+
+        files.delete("media", path[len(FILES_PREFIX):])
         return
     (MEDIA_DIR / path).unlink(missing_ok=True)
 
@@ -183,7 +198,7 @@ def media_file(key: str, db: Session = Depends(get_db)):
         from fastapi.responses import Response
 
         return Response(content=data, media_type=row.content_type, headers=headers)
-    path = (MEDIA_DIR / row.file_path) if row else None
+    path = media_path(row.file_path) if row else None
     if row is None or path is None or not path.is_file():
         raise HTTPException(status_code=404, detail="No clip has been uploaded for this yet.")
     return FileResponse(path, media_type=row.content_type, headers=headers)

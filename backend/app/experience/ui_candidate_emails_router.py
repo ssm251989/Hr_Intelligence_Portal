@@ -40,14 +40,14 @@ AI_SUMMARIES_PER_PAGE = 5  # keeps the page quick; the rest get the text summary
 
 def _mailbox_connected(db: Session) -> bool:
     try:
-        from app.integrations.hr_email import get_hr_integration
         from app.integrations.imap_poll import is_imap_configured
+        from app.models.hr_integration import HrIntegration
+        from app.platform.tenancy.context import require_current_tenant
 
-        # Part 34.3: in a savepoint, so a failed lookup (a shared-RLS company can't see the one-row hr_integrations
-        # table - Part 30 decision 3) rolls back only itself and the list query after it still runs (it was a 500)
-        with db.begin_nested():
-            integration = get_hr_integration(db)
-        if is_imap_configured(integration):
+        # Part 37.1: the company's own HR mailbox row (one per company); reading never creates it
+        tenant_id = require_current_tenant().tenant_id
+        integration = db.query(HrIntegration).filter(HrIntegration.tenant_id == tenant_id).first()
+        if integration is not None and is_imap_configured(integration):
             return True
     except Exception:  # noqa: BLE001
         pass

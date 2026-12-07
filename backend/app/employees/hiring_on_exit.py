@@ -112,7 +112,7 @@ def on_exit_completed(db: Session, tenant, s: Separation, *, actor: str) -> Opti
 
 def purge_hiring_data(db: Session, tenant, cand: Candidate, *, actor: str) -> dict:
     """After the bin's time limit: delete only the hiring-only rows; the rows behind KEPT records stay (hidden)."""
-    from app.candidates.storage import resolve_resume_path
+    from app.platform.files import store as files
     from app.models.hr_inbound_email import HrInboundEmail
     from app.models.iam import ActionToken
     from app.models.interview import Interview
@@ -135,9 +135,7 @@ def purge_hiring_data(db: Session, tenant, cand: Candidate, *, actor: str) -> di
     counts["action_tokens"] = db.query(ActionToken).filter(ActionToken.entity_type == "application", ActionToken.entity_id.in_(app_ids or [None])).delete(synchronize_session=False)
     if cand.resume_path:
         try:
-            p = resolve_resume_path(cand.resume_path)
-            if p.exists():
-                p.unlink()
+            files.delete("resumes", cand.resume_path)  # Part 37.4: the company's own file
         except Exception:  # noqa: BLE001
             pass
         cand.resume_path = None

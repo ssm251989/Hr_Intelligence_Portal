@@ -124,7 +124,7 @@ def _app(db, tenant, application_id):
 def open_file(doc_id: UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     tenant = _need(db, current_user, "recruitment.bgv.view")
     d = db.query(CandidateDocument).filter(CandidateDocument.tenant_id == tenant.tenant_id, CandidateDocument.id == doc_id).first()
-    path = jd.UPLOAD_DIR / d.file_path if d else None
+    path = jd.file_path(d.file_path) if d else None
     if d is None or not path.is_file():
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(path, media_type=d.content_type, filename=d.original_name or path.name)

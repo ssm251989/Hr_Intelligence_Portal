@@ -1,16 +1,15 @@
-import uuid
+"""BGV files. Part 37.4: stored per company (<tenant_id>/bgv/) through app.platform.files.store."""
+
 from pathlib import Path
 
-BACKEND_ROOT = Path(__file__).resolve().parent.parent.parent
-UPLOAD_DIR = BACKEND_ROOT / "uploads" / "bgv"
+from app.platform.files import store as files
+
+KIND = "bgv"
 
 
 def save_bgv_file(file_bytes: bytes, extension: str) -> str:
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    filename = f"{uuid.uuid4()}.{extension}"
-    (UPLOAD_DIR / filename).write_bytes(file_bytes)
-    return filename
+    return files.save(KIND, file_bytes, ext=extension)
 
 
 def resolve_bgv_path(file_path: str) -> Path:
-    return UPLOAD_DIR / file_path
+    return files.local_path(KIND, file_path)

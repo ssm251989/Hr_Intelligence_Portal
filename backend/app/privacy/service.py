@@ -12,7 +12,6 @@ approves it, then `execute_retention_run()` applies exactly the ids in that repo
 """
 
 from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
 from typing import Optional
 from uuid import UUID
 
@@ -180,24 +179,20 @@ def access_export(db: Session, tenant: TenantContext, request: DataPrincipalRequ
     return {"found": True, "data": data}
 
 
-def _remove_file(directory_attr: str, relative: Optional[str]) -> bool:
-    """Deletes an uploaded file as part of an APPROVED erasure/retention action only."""
+def _remove_file(kind: str, relative: Optional[str]) -> bool:
+    """Part 37.4: the company's file (app.platform.files.store)."""
     if not relative:
         return False
-    from app.candidates import storage
+    from app.platform.files import store as files
 
-    base = getattr(storage, directory_attr, None)
-    if base is None:
+    try:
+        return files.delete(kind, relative)
+    except (OSError, ValueError):
         return False
-    path = Path(base) / relative
-    if path.exists() and path.is_file():
-        path.unlink()
-        return True
-    return False
 
 
 def anonymise_candidate(db: Session, candidate: Candidate) -> dict:
-    removed = {"resume": _remove_file("UPLOAD_DIR", candidate.resume_path), "photo": _remove_file("PHOTO_UPLOAD_DIR", candidate.photo_path)}
+    removed = {"resume": _remove_file("resumes", candidate.resume_path), "photo": _remove_file("candidate-photos", candidate.photo_path)}
     candidate.full_name = ERASED_NAME
     candidate.email = None
     candidate.phone = None

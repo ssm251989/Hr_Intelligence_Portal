@@ -910,8 +910,17 @@ def save_upload(tenant, data: bytes, filename: str) -> str:
         raise ChecklistError("Please upload a PDF, image or Word file.")
     if len(data) > 10 * 1024 * 1024:
         raise ChecklistError("That file is larger than 10 MB.")
-    folder = UPLOADS / str(tenant.tenant_id)
-    folder.mkdir(parents=True, exist_ok=True)
-    name = f"{uuid.uuid4()}.{ext}"
-    (folder / name).write_bytes(data)
+    from app.platform.files import store as files  # Part 37.4: <tenant_id>/exit/<name>
+
+    name = files.save("exit", data, ext=ext, tenant_id=tenant.tenant_id)
     return f"{tenant.tenant_id}/{name}"
+
+
+def upload_path(ref: str) -> Path:
+    """The file of a "<tenant_id>/<name>" reference: the company's folder of the file store, or (before Part 37.4)
+    uploads/exit/<tenant_id>/<name>."""
+    from app.platform.files import store as files
+
+    tenant_id, name = ref.split("/", 1)
+    p = files.local_path("exit", name, tenant_id)
+    return p if p.is_file() else UPLOADS / ref

@@ -70,7 +70,8 @@ def _ai(db: Session, tenant) -> dict:
 
 
 def _storage() -> dict:
-    from app.experience.media_router import MEDIA_DIR, _storage as storage_adapter
+    from app.experience.media_router import _storage as storage_adapter
+    from app.platform.files import store as files
 
     adapter = storage_adapter()
     if adapter is not None:
@@ -80,13 +81,14 @@ def _storage() -> dict:
                          i18n="syshealth.storage.ok" if res.success else "syshealth.storage.failed", vars={"error": str(res.error or "")})
         except Exception as exc:  # noqa: BLE001
             return _item("storage", "red", f"Storage connection failed: {exc}"[:200], i18n="syshealth.storage.failed", vars={"error": str(exc)[:160]})
-    try:
-        MEDIA_DIR.mkdir(parents=True, exist_ok=True)
-        probe = MEDIA_DIR / ".health"
-        probe.write_text("ok")
-        probe.unlink()
-        return _item("storage", "amber", "Files are kept on this server's disk. Connect cloud storage for backups and scale.", i18n="syshealth.storage.local", where=str(MEDIA_DIR))
-    except OSError as exc:
+    try:  # Part 37.4: the company's own folder of the file store
+        files.save("health", b"ok", name=".health")
+        files.delete("health", ".health")
+        where = str(files.ROOT / str(files.require_current_tenant().tenant_id)) if files.settings.FILE_STORAGE != "s3" else f"s3://{files.settings.FILE_STORAGE_S3_BUCKET}"
+        if files.settings.FILE_STORAGE == "s3":
+            return _item("storage", "green", "Storage connection works.", i18n="syshealth.storage.ok", vars={"error": ""})
+        return _item("storage", "amber", "Files are kept on this server's disk. Connect cloud storage for backups and scale.", i18n="syshealth.storage.local", where=where)
+    except Exception as exc:  # noqa: BLE001 -- a disk or bucket error
         return _item("storage", "red", f"Files can't be saved: {exc}"[:200], i18n="syshealth.storage.cannot_save", vars={"error": str(exc)[:160]})
 
 

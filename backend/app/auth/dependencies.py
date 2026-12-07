@@ -78,7 +78,9 @@ def get_current_user(
     user = db.get(User, user_uuid)
     if user is None or getattr(user, "deactivated_at", None) is not None:  # Part 18.22: deactivated = signed out everywhere
         raise _unauthorized()
-    if user.role == "agency" and not request.url.path.startswith(AGENCY_ALLOWED_PREFIXES):
+    from app.core.paths import app_path
+
+    if user.role == "agency" and not app_path(request).startswith(AGENCY_ALLOWED_PREFIXES):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Agency accounts can only use the agency portal")
     from app.platform.ai.tracked import set_actor  # Part 18.24: AI usage is counted per person
 
