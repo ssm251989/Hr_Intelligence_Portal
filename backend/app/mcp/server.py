@@ -347,3 +347,96 @@ def decide_card(card_id: str, action: Literal["approve", "edit", "reject"], conf
         d = api_decide(cid, DecisionIn(action=action, payload=payload), f.db, f.caller)
         return _out(f, f"Card '{s.title}' is now {d['status']}.", card=d)
 
+
+# ======================================================================== resources (36.3)
+
+
+def _policy_documents(f) -> list:
+    from app.models.intelligence import KnowledgeDocument
+    from app.platform.iam.roles import role_names_for
+
+    need_permission(f.caller, f.db, "copilot.chat.view")
+    roles = set(role_names_for(f.db, f.caller.tenant, f.caller.user))
+    docs = (f.db.query(KnowledgeDocument).filter(KnowledgeDocument.tenant_id == f.caller.tenant.tenant_id, KnowledgeDocument.status == "active")
+            .order_by(KnowledgeDocument.title).all())
+    return [d for d in docs if not d.audience_role_names or roles & set(d.audience_role_names)]  # the copilot's own audience rule
+
+
+@mcp.resource("hra://jobs", name="jobs", title="Job descriptions", mime_type="text/markdown",
+              description="The company's jobs with a link to each job's description.")
+def jobs_index() -> str:
+    from app.public_api.router import list_jobs as api_list
+
+    with tool_call("resource_jobs", "jobs", {}) as f:
+        items = api_list(None, f.db, f.caller)["items"]
+        lines = [f"- {j['title']} ({j['status']}) - hra://jobs/{j['id']}" for j in items]
+        return "# Jobs\n\n" + ("\n".join(lines) if lines else "No jobs yet.")
+
+
+@mcp.resource("hra://jobs/{job_id}", name="job_description", title="Job description", mime_type="text/markdown",
+              description="One job's description (JD).")
+def job_description(job_id: str) -> str:
+    from app.public_api.router import get_job as api_get
+
+    with tool_call("resource_job", "jobs", {"job_id": job_id}) as f:
+        d = api_get(_uuid(job_id, "job_id"), f.db, f.caller)
+        meta = " | ".join(x for x in (d.get("department"), d.get("location"), d.get("status")) if x)
+        return f"# {d['title']}\n\n{meta}\n\n{d.get('jd_text') or '(No JD yet.)'}"
+
+
+@mcp.resource("hra://policies", name="policies", title="HR policies", mime_type="text/markdown",
+              description="The HR handbook and policy documents the key's owner may read, with their sections.")
+def policies_index() -> str:
+    from app.models.intelligence import KnowledgeChunk
+
+    with tool_call("resource_policies", "policies", {}) as f:
+        out = ["# HR policies"]
+        for d in _policy_documents(f):
+            heads = [h for (h,) in f.db.query(KnowledgeChunk.heading).filter(KnowledgeChunk.document_id == d.id).order_by(KnowledgeChunk.ordinal).all() if h]
+            out.append(f"\n## {d.title} - hra://policies/{d.id}\n" + "\n".join(f"- {h}" for h in dict.fromkeys(heads)))
+        return "\n".join(out) if len(out) > 1 else "# HR policies\n\nNo policy documents yet."
+
+
+@mcp.resource("hra://policies/{document_id}", name="policy", title="HR policy document", mime_type="text/markdown",
+              description="One HR policy document, section by section.")
+def policy_document(document_id: str) -> str:
+    from app.models.intelligence import KnowledgeChunk
+
+    with tool_call("resource_policy", "policies", {"document_id": document_id}) as f:
+        did = _uuid(document_id, "document_id")
+        doc = next((d for d in _policy_documents(f) if d.id == did), None)
+        if doc is None:
+            raise ToolError("not_found: No policy document with this id that you may read.")
+        f.entity_id = did
+        chunks = f.db.query(KnowledgeChunk).filter(KnowledgeChunk.document_id == did).order_by(KnowledgeChunk.ordinal).all()
+        return f"# {doc.title}\n\n" + "\n\n".join((f"## {c.heading}\n\n" if c.heading else "") + c.body for c in chunks)
+
+
+# ======================================================================== prompts (36.3)
+
+
+@mcp.prompt(name="screen_these_resumes", title="Screen these resumes",
+            description="Screen one or more resumes against a job and rank them.")
+def screen_these_resumes(job: str) -> list[UserMessage]:
+    return [UserMessage(
+        f"Screen the resumes I paste next against the job '{job}'. First find the job with list_jobs (or get_job if I gave an "
+        "id), then call screen_resume once per resume with that job_id. Rank the candidates by score and give each one's "
+        "reasons and missing skills in a short table. Do not add anyone as an applicant unless I ask.")]
+
+
+@mcp.prompt(name="what_is_waiting_for_me", title="What is waiting for me",
+            description="The approval cards waiting for you, grouped, with what each one would do.")
+def what_is_waiting_for_me() -> list[UserMessage]:
+    return [UserMessage(
+        "What is waiting for me in HR Automation? Call list_waiting_cards and group the cards by kind (interview decisions, "
+        "offers, jobs to publish, ...). For each, say in one line who or what it is about and what approving it would do. "
+        "Do not decide any card unless I say so; when I do, call decide_card without confirm first and show me the answer.")]
+
+
+@mcp.prompt(name="hiring_status_of_job", title="Hiring status of a job",
+            description="Where hiring stands for one job: the funnel, who is waiting, what is next.")
+def hiring_status_of_job(job: str) -> list[UserMessage]:
+    return [UserMessage(
+        f"What is the hiring status of the job '{job}'? Find it with list_jobs, then call hiring_funnel_summary with its job_id "
+        "(period 90d), search_candidates with its job_id, and list_waiting_cards for cards about it. Summarise in a few lines: "
+        "how many at each stage, who is waiting for a decision, and the next step.")]
