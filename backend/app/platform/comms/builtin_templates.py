@@ -12,20 +12,6 @@ from datetime import datetime, timezone
 
 EMAIL_FONT_FAMILY = "-apple-system, Segoe UI, Roboto, Arial, sans-serif"
 
-# Every field a negotiation-family email template needs from tenant #1's own brand_theme
-# (section 5: "The navy->blue gradient moves into tenant #1's brand_theme") -- the exact
-# values app/interview_scheduling/negotiation.py's _negotiation_email_html currently
-# hardcodes.
-_TENANT_1_THEME = {
-    "name": "Default",
-    "primary_color": "#1d5fd6",
-    "secondary_color": "#0b1f4d",
-    "gradient_from": "#0b1f4d",
-    "gradient_to": "#1d5fd6",
-    "font_family": EMAIL_FONT_FAMILY,
-    "is_default": True,
-}
-
 _NEGOTIATION_SHELL_OPEN = """<!doctype html>
 <html lang="en">
 <head>

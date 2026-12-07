@@ -23,7 +23,22 @@ from app.platform.tenancy.context import TENANT_1_ID, TenantContext, tenant_cont
 register_settings_definitions()
 
 # Part 37: the template data moved to app/platform/comms/builtin_templates.py (every company gets them now)
-from app.platform.comms.builtin_templates import EMAIL_FONT_FAMILY, TEMPLATES, _TENANT_1_THEME, _negotiation_html  # noqa: E402,F401
+from app.platform.comms.builtin_templates import EMAIL_FONT_FAMILY, TEMPLATES, _negotiation_html  # noqa: E402,F401
+
+# tenant #1's own brand (data for this one-off seed, so it stays here, outside app/ -- the hardcode guard)
+# Every field a negotiation-family email template needs from tenant #1's own brand_theme
+# (section 5: "The navy->blue gradient moves into tenant #1's brand_theme") -- the exact
+# values app/interview_scheduling/negotiation.py's _negotiation_email_html currently
+# hardcodes.
+_TENANT_1_THEME = {
+    "name": "Default",
+    "primary_color": "#1d5fd6",
+    "secondary_color": "#0b1f4d",
+    "gradient_from": "#0b1f4d",
+    "gradient_to": "#1d5fd6",
+    "font_family": EMAIL_FONT_FAMILY,
+    "is_default": True,
+}
 
 
 def migrate(dry_run: bool) -> None:

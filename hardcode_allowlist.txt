@@ -109,3 +109,5 @@ backend/app/platform/install/windows.py:C:\\\\(Program Files|Users\\\\Public|Pro
 backend/app/platform/install/wizard.py:C:\\\\Program Files # Windows' Program Files fallback for the installer's default folder; no user's folder.
 frontend/src/components/ConnectionsPanel.tsx:smtp\.gmail\.com # Provider hint in an empty field (Gmail's public SMTP/IMAP host names), not a configured value.
 frontend/src/components/ConnectionsPanel.tsx:root_path: "C:\\\\hrms # Placeholder example for an empty "storage folder" field, not a configured path.
+
+backend/app/platform/comms/builtin_templates.py:\x23(3a4257|4f9dff|5b6478|5b7cff|7b5cff|8a93a6|e6eaf3|eef1f6|f5f8ff|f6f8fc|ffffff) # Part 37: the built-in interview email shell moved here from hrctl/migrate_comms_templates.py so every company gets it. These are the shell's generic neutral/text colors and the small decorative app mark beside the company name -- the same palette already allowed for negotiation_router.py. The brand-tied header gradient and accent come from the company's brand_theme ({{ theme.* }}), not a literal; tenant #1's own brand colors stay in the hrctl seed.
