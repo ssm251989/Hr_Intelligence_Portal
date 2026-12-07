@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from app.core.database import Base
 from app.platform.tenancy.mixins import TenantOwned
 
-SCOPES = ("screening", "jobs", "candidates", "scheduling", "cards", "sensitive")
+SCOPES = ("screening", "jobs", "candidates", "scheduling", "cards", "onboarding", "policies", "sensitive")  # Part 36: onboarding + policies (MCP)
 MODES = ("live", "test")
 
 
