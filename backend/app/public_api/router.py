@@ -27,6 +27,9 @@ NEXT_STEP = {
 }
 
 
+FIT_WORDS = {"strong_fit": "Strong fit", "possible_fit": "Possible fit", "weak_fit": "Weak fit"}
+
+
 def _from_http(exc: HTTPException) -> ApiError:
     detail = exc.detail if isinstance(exc.detail, str) else (exc.detail.get("message") if isinstance(exc.detail, dict) else str(exc.detail))
     return ApiError(exc.status_code, {404: "not_found", 409: "conflict", 403: "forbidden"}.get(exc.status_code, "bad_request"), str(detail))
@@ -117,7 +120,8 @@ async def screen(resume: Optional[UploadFile] = File(None), resume_text: Optiona
     except Exception as exc:  # noqa: BLE001 -- a file we cannot open is the caller's file, not our server
         logging.getLogger(__name__).warning("public API screening: %s", exc, exc_info=True)
         raise ApiError(422, "unreadable_resume", f"The resume could not be read ({type(exc).__name__}).") from exc
-    reasons = [r for r in [result.get("recommendation")] if r]
+    rec = result.get("recommendation")
+    reasons = [FIT_WORDS.get(rec, rec)] if rec else []  # proof 36.6: the matcher's code ("strong_fit") reached people as is
     missing: list[str] = []
     if job is not None:
         skills = compute_skills_score(parsed.get("skills"), job.technical_skills_must_have, job.technical_skills_good_to_have,

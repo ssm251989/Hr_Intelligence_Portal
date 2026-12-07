@@ -82,6 +82,31 @@ def usage(days: int = 30, db: Session = Depends(get_db), user: User = Depends(ma
     return {"items": [{"day": d.date().isoformat(), "key_id": str(k) if k else None, "calls": n, "errors": e} for d, k, n, e in rows]}
 
 
+# ---------------------------------------------------------------- MCP (Part 36.5)
+
+
+@router.get("/mcp")
+async def mcp_info(db: Session = Depends(get_db), user: User = Depends(manager)):
+    """The MCP section: the path (the page adds its own host), the tools with the scope each needs, prompts,
+    resources, and the last 20 MCP calls with the key that made them."""
+    import re
+
+    from app.mcp.server import mcp
+
+    tenant = require_current_tenant()
+    tools = []
+    for t in await mcp.list_tools():
+        m = re.search(r"Scope: (\w+)", t.description or "")
+        tools.append({"name": t.name, "scope": m.group(1) if m else None, "read_only": bool(t.annotations and t.annotations.read_only_hint)})
+    rows = (db.query(ApiUsage, ApiKey.name).join(ApiKey, ApiKey.id == ApiUsage.api_key_id)
+            .filter(ApiUsage.tenant_id == tenant.tenant_id, ApiUsage.method == "MCP").order_by(ApiUsage.created_at.desc()).limit(20).all())
+    calls = [{"at": u.created_at.isoformat() if u.created_at else None, "tool": u.endpoint.removeprefix("mcp/"), "key": name,
+              "status": u.status_code, "ms": u.ms} for u, name in rows]
+    return {"path": "/mcp", "stdio": "python -m app.mcp", "company": tenant.slug, "tools": tools, "prompts": [p.name for p in await mcp.list_prompts()],
+            "resources": [str(r.uri) for r in await mcp.list_resources()] + [str(r.uri_template) for r in await mcp.list_resource_templates()],
+            "calls": calls, "docs": "docs/MCP.md"}
+
+
 # ---------------------------------------------------------------- webhooks
 
 

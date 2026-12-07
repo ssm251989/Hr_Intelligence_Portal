@@ -1,5 +1,5 @@
 // Part 30.2f: Settings > Developers -- API keys (shown once), calls per day, webhooks (secret shown once), test ping,
-// delivery log with Resend. Admin only (platform.api_keys.manage); the backend refuses everyone else.
+// delivery log with Resend; Part 36.5: the MCP section (McpSection). Admin only (platform.api_keys.manage); the backend refuses everyone else.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -24,6 +24,7 @@ import { http } from "../../api/client";
 import { useT } from "../../i18n";
 import { PageHeader } from "../../ui-kit";
 import { formatDateTime } from "../../utils/datetime";
+import McpSection from "./McpSection";
 
 type Overview = { mode: "live" | "test"; sandbox: boolean; scopes: string[]; events: string[]; base_url: string; docs_url: string };
 type ApiKeyRow = { id: string; name: string; prefix: string; scopes: string[]; mode: string; created_at: string | null;
@@ -242,6 +243,8 @@ export default function DevelopersPage() {
           </Card>
         </Grid>
       </Grid>
+
+      <McpSection />
 
       <Dialog open={!!shown} onClose={() => { setShown(null); setCopied(false); }} maxWidth="sm" fullWidth>
         <DialogTitle>{shown?.title}</DialogTitle>
