@@ -143,9 +143,7 @@ def test_real_company_on_local_postgres_with_the_chosen_password(mails, cleanup,
             db = provisioning.tenant_session(tenant)
             admin = db.query(User).filter(User.email == f"{slug}@example.com").one()
             assert admin.role == "admin" and verify_password("Strong pass 123", admin.hashed_password)
-            bind = db.get_bind()
             db.close()
-            bind.dispose()
         assert signup.welcome(tenant.id) is True  # CTD Techs approved -> "ready" email
         assert any("is ready" in s for _, s, _ in mails)
         assert out["status"] == "confirmed"

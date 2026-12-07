@@ -103,12 +103,10 @@ def _run_scheduled_hr_inbox_poll() -> None:
             except ImapError:
                 # A bad tick (mailbox unreachable, credentials revoked, ...) never crashes the scheduler thread.
                 logger.exception("HR inbox IMAP poll failed for %s", slug)
-                db.rollback()
             except Exception:
                 logger.exception("HR inbox IMAP poll failed for %s", slug)
-                db.rollback()
             finally:
-                db.close()
+                db.close()  # rolls back whatever the failed tick left open
 
 
 def _run_interview_automation() -> None:
@@ -145,6 +143,17 @@ def _run_activation_sweep() -> None:
         record("activation_sweep", 60, ok=False, error=str(exc))
 
 
+def _close_idle_company_pools() -> None:
+    try:
+        from app.platform.tenancy.engines import registry
+
+        closed = registry.close_idle()
+        if closed:
+            logger.info("closed idle database pools of %d companies", len(closed))
+    except Exception:  # noqa: BLE001
+        logger.exception("closing idle company database pools failed")
+
+
 def start_scheduler() -> BackgroundScheduler:
     global _scheduler
     scheduler = BackgroundScheduler()
@@ -155,6 +164,8 @@ def start_scheduler() -> BackgroundScheduler:
         trigger=IntervalTrigger(minutes=HR_INBOX_POLL_INTERVAL_MINUTES),
         id=HR_INBOX_POLL_JOB_ID,
     )
+    # Part 37.2: close the connection pools of dedicated-database companies nobody used for a while
+    scheduler.add_job(_close_idle_company_pools, trigger=IntervalTrigger(minutes=5), id="tenant_db_idle_close")
     # Part 19.2b/c: activation emails -- retries with backoff + escalation by priority (one process at a time)
     scheduler.add_job(_run_activation_sweep, trigger=IntervalTrigger(minutes=1), id="activation_sweep")
     # fix 2026-10-04: interview scheduling after the auto-shortlist undo window + mailbox retries.

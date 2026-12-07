@@ -3,7 +3,9 @@ order from section B):
   1. Custom domain / subdomain (Host header) -> control_plane.tenant_domains
   2. X-Tenant-Slug header (for API/mobile clients, only if enabled)
   3. In single mode: the only tenant.
-Unknown host -> 404, suspended tenant -> 423. Sets TenantContext for the duration of the
+  (Part 37.2: also <slug>.<suffix>, settings.TENANT_HOST_SUFFIXES -- e.g. <slug>.localhost)
+Unknown host -> 404, suspended tenant -> 423. The company's database (dedicated_db: its own) is then picked by
+app.core.database's session from this TenantContext (platform.tenancy.engines). Sets TenantContext for the duration of the
 request; every downstream dependency (get_db, get_current_user, ...) reads it via
 get_current_tenant() rather than re-resolving anything.
 """
@@ -42,6 +44,16 @@ def clear_single_tenant_cache() -> None:
 TENANTLESS_PATH_PREFIXES = ("/api/v1/superadmin", "/api/v1/platform/signup", "/healthz", "/readyz", "/metrics")  # Part 28.5: sign-up
 
 
+def slug_from_host(host: str) -> str | None:
+    """'acme.localhost' -> 'acme' when 'localhost' is one of settings.TENANT_HOST_SUFFIXES; one label only."""
+    for suffix in settings.TENANT_HOST_SUFFIXES:
+        if host.endswith("." + suffix):
+            label = host[: -len(suffix) - 1]
+            if label and "." not in label:
+                return label
+    return None
+
+
 class TenantResolverMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         global _single_tenant_cache
@@ -68,6 +80,8 @@ class TenantResolverMiddleware(BaseHTTPMiddleware):
             return JSONResponse(status_code=404, content={"detail": "No tenant is configured for this host"})
         if status == "suspended":
             return JSONResponse(status_code=423, content={"detail": suspended_reason or "This tenant is suspended"})
+        if status == "provisioning":  # Part 37.2: its database is still being made
+            return JSONResponse(status_code=503, content={"detail": "This organisation is still being set up - try again in a minute"})
         if status in ("archived", "deleted"):
             return JSONResponse(status_code=410, content={"detail": "This organisation's account is no longer active"})
 
@@ -89,6 +103,12 @@ class TenantResolverMiddleware(BaseHTTPMiddleware):
             domain = db.query(TenantDomain).filter(TenantDomain.host == host).first()
             if domain is not None:
                 return db.get(Tenant, domain.tenant_id)
+            # Part 37.2: <slug>.<suffix> (e.g. <slug>.localhost on this PC, <slug>.<domain> in the cloud)
+            slug = slug_from_host(host)
+            if slug:
+                tenant = db.query(Tenant).filter(Tenant.slug == slug).first()
+                if tenant is not None:
+                    return tenant
 
         slug_header = request.headers.get("x-tenant-slug")
         if slug_header:

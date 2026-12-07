@@ -246,9 +246,7 @@ def first_admin(tenant_id, slug: str, *, email: str, name: str, password_hash: s
                 except activation.ActivationError as exc:  # e.g. already active -> nothing to ask
                     log.info("sign-up %s activation: %s", slug, exc)
         finally:
-            bind = db.get_bind()
-            db.close()
-            bind.dispose()  # tenant_session makes its own engine: release its connections
+            db.close()  # Part 37.2: the session's connection goes back to the company's own pool
 
 
 # ---------------------------------------------------------------- welcome + mail

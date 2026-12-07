@@ -5,7 +5,27 @@ from sqlalchemy.orm import Session as OrmSession
 from app.core.config import settings
 
 engine = create_engine(settings.APP_DATABASE_URL)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+
+class TenantRoutingSession(OrmSession):
+    """Part 37.2: a session with no explicit bind opens its connection on the CURRENT company's database
+    (platform.tenancy.engines: the installation database for tenant #1 and shared_rls companies, the company's own
+    database for dedicated_db ones). The database is chosen once, the first time the session needs a connection, and
+    kept for the session's life, so one session never mixes two companies' databases."""
+
+    _routed_engine = None
+
+    def get_bind(self, mapper=None, clause=None, **kw):
+        if self.bind is not None:  # an explicit bind (tests, tools, registry.session_for) wins
+            return super().get_bind(mapper=mapper, clause=clause, **kw)
+        if self._routed_engine is None:
+            from app.platform.tenancy.engines import engine_for_current
+
+            self._routed_engine = engine_for_current()
+        return self._routed_engine
+
+
+SessionLocal = sessionmaker(class_=TenantRoutingSession, autocommit=False, autoflush=False)
 
 Base = declarative_base()
 
