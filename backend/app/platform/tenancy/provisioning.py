@@ -270,6 +270,10 @@ def _seed_tenant(tenant: Tenant, *, name: str, admin_email: Optional[str], confi
 
             for model in (InterviewSchedulingSettings, HrIntegration, LocalImportSettings):
                 company_row(db, model)
+            from app.platform.comms.builtin_templates import ensure_all  # Part 37: interview scheduling emails
+
+            ensure_all(db, tenant.id)
+            db.commit()
             report.add("defaults", "ok", "org name, system roles, master types, interview / HR mailbox / local import settings")
             if config_pack:
                 from app.platform.config_pack import import_pack

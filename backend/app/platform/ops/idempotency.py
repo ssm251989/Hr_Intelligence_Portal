@@ -18,7 +18,10 @@ MAX_BODY = 256 * 1024
 class IdempotencyMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         key = request.headers.get("idempotency-key")
-        if not key or request.method not in ("POST", "PUT", "PATCH") or len(key) > 200 or request.url.path.startswith(_NEVER)                 or "password" in request.url.path or "mfa" in request.url.path:
+        from app.core.paths import app_path
+
+        path = app_path(request)  # Part 37: also behind the one-port app's /_api mount
+        if not key or request.method not in ("POST", "PUT", "PATCH") or len(key) > 200 or path.startswith(_NEVER)                 or "password" in path or "mfa" in path:
             return await call_next(request)
         from app.core.database import SessionLocal
         from app.models.idempotency import IdempotencyKey
@@ -31,9 +34,9 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
         try:
             row = db.query(IdempotencyKey).filter(IdempotencyKey.tenant_id == tenant.tenant_id, IdempotencyKey.key == key).first()
             if row is not None and row.created_at and row.created_at > datetime.now(timezone.utc) - KEEP:
-                if row.path != request.url.path or row.method != request.method:
+                if row.path != path or row.method != request.method:
                     msg = "This Idempotency-Key was already used for a different request."
-                    body = {"error": {"code": "idempotency_key_reused", "message": msg}} if request.url.path.startswith("/api/public/") else {"detail": msg}
+                    body = {"error": {"code": "idempotency_key_reused", "message": msg}} if path.startswith("/api/public/") else {"detail": msg}
                     return JSONResponse(status_code=409, content=body)
                 return Response(content=row.body or "", status_code=row.status_code, media_type=row.content_type or "application/json",
                                 headers={"Idempotent-Replay": "true"})
@@ -45,7 +48,7 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
                 if row is not None:
                     db.delete(row)
                     db.flush()
-                db.add(IdempotencyKey(tenant_id=tenant.tenant_id, key=key, method=request.method, path=request.url.path,
+                db.add(IdempotencyKey(tenant_id=tenant.tenant_id, key=key, method=request.method, path=path,
                                       status_code=response.status_code, body=body.decode("utf-8", errors="replace"),
                                       content_type=response.headers.get("content-type")))
                 db.commit()

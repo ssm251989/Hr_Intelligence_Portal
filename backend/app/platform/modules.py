@@ -183,7 +183,10 @@ class ModuleGateMiddleware(BaseHTTPMiddleware):
     return 404')."""
 
     async def dispatch(self, request: Request, call_next):
-        code = module_for_path(request.url.path)
+        from app.core.paths import app_path
+
+        path = app_path(request)  # Part 37: also behind the one-port app's /_api mount
+        code = module_for_path(path)
         if code is not None:
             from app.core.database import SessionLocal
             from app.platform.tenancy.context import get_current_tenant

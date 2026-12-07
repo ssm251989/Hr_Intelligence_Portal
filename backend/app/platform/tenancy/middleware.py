@@ -60,7 +60,10 @@ class TenantResolverMiddleware(BaseHTTPMiddleware):
         # Part 13: the Super-Admin console and infra probes are installation-level, never
         # tenant-scoped -- they run with NO TenantContext (so no tenant table is readable
         # through RLS from them by accident).
-        if request.url.path.startswith(TENANTLESS_PATH_PREFIXES):
+        from app.core.paths import app_path
+
+        path = app_path(request)  # Part 37: also behind the one-port app's /_api mount
+        if path.startswith(TENANTLESS_PATH_PREFIXES):
             return await call_next(request)
         if settings.TENANCY_MODE == "single" and _single_tenant_cache is not None:
             status, suspended_reason, ctx = _single_tenant_cache

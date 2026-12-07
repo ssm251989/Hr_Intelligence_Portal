@@ -82,14 +82,17 @@ def _user_sub(request: Request) -> Optional[str]:
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        if not settings.RATE_LIMIT_ENABLED or request.url.path.startswith(_EXEMPT_PATHS):
+        from app.core.paths import app_path
+
+        path = app_path(request)  # Part 37: also behind the one-port app's /_api mount
+        if not settings.RATE_LIMIT_ENABLED or path.startswith(_EXEMPT_PATHS):
             return await call_next(request)
         window = int(time.time() // 60)
         tenant = get_current_tenant()
         prefix = f"t:{tenant.tenant_id}:" if tenant else "t:none:"
         checks = [(f"{prefix}rl:tenant:{window}", settings.RATE_LIMIT_TENANT_PER_MINUTE)]
         sub = _user_sub(request)
-        if request.url.path.startswith("/api/public/") or request.url.path.rstrip("/") == "/mcp":
+        if path.startswith("/api/public/") or path.rstrip("/") == "/mcp":
             pass  # Part 30.2 / 36: an API key has its own per-key budget (app/public_api/base.py, shared by the public API and MCP); the company budget still applies
         elif sub:
             checks.append((f"{prefix}rl:user:{sub}:{window}", settings.RATE_LIMIT_USER_PER_MINUTE))
