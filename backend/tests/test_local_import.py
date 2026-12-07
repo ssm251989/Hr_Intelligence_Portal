@@ -695,13 +695,12 @@ def test_put_settings_saves_scan_interval_and_returns_it(client, tmp_path):
     assert response.json()["scan_interval_minutes"] == 45
 
 
-def test_put_settings_reschedules_the_live_scheduler_without_a_restart(client, tmp_path):
-    # `client`'s TestClient runs this app's real lifespan (see app/main.py), so a real
-    # BackgroundScheduler is already running with whatever interval was configured when it
-    # started -- proving the save takes effect on THAT running instance, not merely on the
-    # next process start, is the whole point of this test.
-    job_before = local_import_scheduler._scheduler.get_job(local_import_scheduler.JOB_ID)
-    assert job_before is not None
+def test_put_settings_changes_the_company_scan_interval_without_a_restart(client, tmp_path):
+    # Part 37.1: one scan job ticks every minute for every company; each company's own interval (read on every tick)
+    # decides when it is scanned, so a save takes effect at once and never touches another company's cadence.
+    job = local_import_scheduler._scheduler.get_job(local_import_scheduler.JOB_ID)
+    assert job is not None
+    assert job.trigger.interval.total_seconds() == local_import_scheduler.SCAN_TICK_MINUTES * 60
 
     response = client.put(
         "/local-import/settings",
@@ -712,9 +711,19 @@ def test_put_settings_reschedules_the_live_scheduler_without_a_restart(client, t
         },
     )
     assert response.status_code == 200
+    assert response.json()["scan_interval_minutes"] == 45
 
-    job_after = local_import_scheduler._scheduler.get_job(local_import_scheduler.JOB_ID)
-    assert job_after.trigger.interval.total_seconds() == 45 * 60
+
+def test_scan_due_follows_each_company_interval():
+    import uuid as _uuid
+
+    a, b = _uuid.uuid4(), _uuid.uuid4()
+    due = local_import_scheduler._scan_due
+    assert due(a, 45, 1000.0) is False  # the first tick after start only starts the clock
+    assert due(b, 10, 1000.0) is False
+    assert due(b, 10, 1000.0 + 10 * 60) is True  # company b: every 10 minutes
+    assert due(a, 45, 1000.0 + 10 * 60) is False  # company a still waits for its 45
+    assert due(a, 45, 1000.0 + 45 * 60) is True
 
 
 def test_reschedule_scan_interval_is_a_noop_with_no_running_scheduler():

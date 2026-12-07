@@ -5,6 +5,7 @@ from cryptography.fernet import InvalidToken
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.platform.tenancy.context import require_current_tenant
 from app.auth.dependencies import require_roles
 from app.core.crypto import decrypt, encrypt
 from app.core.database import get_db
@@ -48,11 +49,11 @@ def _to_read(hr_integration) -> HrIntegrationRead:
 def get_hr_inbox_settings(
     db: Session = Depends(get_db), current_user: User = Depends(require_roles("admin")),
 ):
-    # Part 34.3: reading never writes. A shared-RLS company (the sandbox) can't see the one-row table (Part 30
-    # decision 3, unchanged until the AWS phase), and creating it here hit the duplicate id -> 500 on Mailboxes.
+    # Part 34.3: reading never writes. Part 37.1: the current company's own row (one per company); none yet -> empty.
     from app.models.hr_integration import HrIntegration
 
-    return _to_read(db.get(HrIntegration, 1) or HrIntegration(id=1))
+    tenant_id = require_current_tenant().tenant_id
+    return _to_read(db.query(HrIntegration).filter(HrIntegration.tenant_id == tenant_id).first() or HrIntegration())
 
 
 @router.put("/hr-inbox/settings", response_model=HrIntegrationRead)

@@ -269,7 +269,15 @@ def _seed_tenant(tenant: Tenant, *, name: str, admin_email: Optional[str], confi
                 seed_default_template(db, ctx)
             except Exception as exc:  # the pipeline seed is a convenience, never a blocker
                 report.add("default_pipeline", "skipped", type(exc).__name__)
-            report.add("defaults", "ok", "org name, system roles, master types")
+            # Part 37.1: the company's own rows of the one-per-company settings tables (empty until set on screen)
+            from app.models.hr_integration import HrIntegration
+            from app.models.interview_scheduling_settings import InterviewSchedulingSettings
+            from app.models.local_import_settings import LocalImportSettings
+            from app.platform.tenancy.company_row import company_row
+
+            for model in (InterviewSchedulingSettings, HrIntegration, LocalImportSettings):
+                company_row(db, model)
+            report.add("defaults", "ok", "org name, system roles, master types, interview / HR mailbox / local import settings")
             if config_pack:
                 from app.platform.config_pack import import_pack
 

@@ -45,9 +45,8 @@ class EmailAttachment:
 
 
 def get_hr_integration(db: Session) -> HrIntegration:
-    """The singleton hr_integrations row (id=1). Defensively creates it (empty) if somehow
-    missing, same "test DB that ran migrations before this table existed" defensiveness as
-    get_interview_scheduling_settings, rather than crashing outright.
+    """The current company's HR mailbox row (Part 37.1: one per company; was one per installation, id=1), made
+    empty the first time it is needed. Its SMTP password stays encrypted under MASTER_KEY (app.core.crypto).
 
     Null/absent SMTP or IMAP fields mean that side of the real CTDHR mailbox hasn't been
     configured via Settings yet -- every caller checks is_smtp_configured/is_imap_
@@ -55,13 +54,9 @@ def get_hr_integration(db: Session) -> HrIntegration:
     pattern this app's email-sending already used before this integration existed), never
     a hard failure.
     """
-    row = db.get(HrIntegration, 1)
-    if row is None:
-        row = HrIntegration(id=1)
-        db.add(row)
-        db.commit()
-        db.refresh(row)
-    return row
+    from app.platform.tenancy.company_row import company_row
+
+    return company_row(db, HrIntegration)
 
 
 def is_smtp_configured(hr_integration: HrIntegration) -> bool:

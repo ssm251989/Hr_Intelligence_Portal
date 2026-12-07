@@ -1,11 +1,11 @@
-from sqlalchemy import Boolean, Column, Integer, Text
+from sqlalchemy import UniqueConstraint, Boolean, Column, Integer, Text
 
 from app.core.database import Base
 from app.platform.tenancy.mixins import TenantOwned
 
 
 class HrIntegration(Base, TenantOwned):
-    """Singleton row (always id=1) holding the single shared, org-level mailbox ("CTDHR")
+    """One row per company (Part 37.1; was one per installation, id=1) holding the single shared, org-level mailbox ("CTDHR")
     every automated HR email in this app sends from, and now also polls for incoming mail --
     plain SMTP/IMAP credentials (universal across providers -- Gmail, Outlook, Yahoo,
     anything), not an OAuth connection. Calendar event creation is entirely separate and
@@ -23,6 +23,8 @@ class HrIntegration(Base, TenantOwned):
     """
 
     __tablename__ = "hr_integrations"
+    # Part 37.1: one row per company (was one per installation, id = 1)
+    __table_args__ = (UniqueConstraint("tenant_id", name="uq_hr_integrations_tenant"),)
 
     id = Column(Integer, primary_key=True)
 

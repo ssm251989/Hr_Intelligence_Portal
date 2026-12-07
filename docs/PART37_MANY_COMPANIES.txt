@@ -1,0 +1,35 @@
+PART 37 - MANY COMPANIES ON ONE APP, EACH WITH ITS OWN DATABASE (cloud groundwork) (2026-11-24)
+Owner plan: cloud = CTD hosts the app at a URL, each client's data in its own database (later: in the client's own
+environment through the data .exe). Today the app opens one database and three settings tables allow one row per
+installation (docs/FUTURE_WORK.md). This part removes those limits. Runs fully on this PC (local PostgreSQL); no AWS.
+Repo: hr-portal-work, remote `portal`, branch kishore/part-37.
+
+STANDING RULES (same for Parts 33-38)
+- First message: `git status`, `git log --oneline -5`; quote the output.
+- One branch per part from the latest KG-Development:
+  git checkout KG-Development && git pull portal KG-Development && git checkout -b kishore/part-37
+- All mail goes to Mailpit, never a real email. Start Mailpit only when a step sends mail.
+- Memory is short on this PC: run backend tests file by file or in batches of ~10 files; never two heavy jobs at once.
+- Never commit secrets, real candidate data or a private key. The repo is PUBLIC.
+- Agents call the same service functions the screens use; decisions about a person stay cards.
+- Keep ai.provider = anthropic. Commit per block "part-37.N: <block>". Push the branch, give the user the pull
+  request link (base KG-Development) with a short description. Do not merge.
+- Order (owner, 2026-11-24): 33 -> 34 -> 35 -> 36 -> 37 -> 38. Finish one part before starting the next.
+
+37.1 ONE ROW PER COMPANY: interview scheduling settings, the HR mailbox (with its stored credentials) and local import
+     become per-company (tenant_id + RLS). Migration moves the existing single row to ctd-techs; the sandbox gets its
+     own. Back up first (hrctl backup). The HR mailbox secrets stay encrypted under MASTER_KEY; prove nothing is
+     readable across companies. Then the sandbox can schedule interviews (Part 30 test keys gain interview scheduling;
+     update docs/PUBLIC_API.md).
+37.2 A DATABASE PER COMPANY: the app picks the database by the company (host name, e.g. <slug>.localhost now,
+     <slug>.<domain> later) from the control plane (dedicated_db companies), with a connection pool per company
+     (limits, idle close), migrations for all companies (hrctl.migrate --all-tenants), and the Celery / in-app
+     scheduler, Autopilot runner, webhooks and agents looping over every active company in its own database.
+37.3 SIGN-UP (Part 28.5) creates a dedicated database company end to end; CTD approval (Part 32) still gates access.
+37.4 FILES per company: uploads under uploads/<tenant_id>/ everywhere (check every writer); storage interface ready
+     for an S3-compatible bucket or the client's own storage later (one setting, local folder by default).
+37.5 TESTS + PROOF: two dedicated-db companies + the shared one on this PC (<slug>.localhost): each signs in, sees only
+     its own data, schedules an interview, gets its own mailbox mail in Mailpit, runs agents; a cross-company read is
+     impossible (tests that try it). Load check: 3 companies x agents running for 10 min without errors or growing
+     connections. docs/ui/PART37.md with screenshots. Update docs/FUTURE_WORK.md (what is done, what waits for AWS).
+37.6 FINISH: full test batches, commit per block, push, pull request link.
