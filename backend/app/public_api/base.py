@@ -22,7 +22,7 @@ from app.platform.tenancy.context import get_current_tenant
 
 API_PREFIX = "/api/public/v1"
 # scope -> the module it uses (the same activation rule as the screens; cards follow their own permissions)
-SCOPE_MODULE = {"jobs": "jobs", "candidates": "candidates", "screening": "screening", "scheduling": "interviews"}
+SCOPE_MODULE = {"jobs": "jobs", "candidates": "candidates", "screening": "screening", "scheduling": "interviews", "onboarding": "onboarding"}
 CODES = {400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict", 422: "invalid", 429: "rate_limited"}
 
 
@@ -55,34 +55,48 @@ def _rate_limit(db: Session, tenant, key: ApiKey) -> None:
         raise ApiError(429, "rate_limited", f"This key may make {limit} calls a minute. Try again in {retry} s.", headers={"Retry-After": str(retry)})
 
 
+def bearer(authorization: Optional[str]) -> str:
+    auth = authorization or ""
+    return auth[7:] if auth.lower().startswith("bearer ") else ""
+
+
+def authenticate_key(db: Session, tenant, raw: str) -> tuple[ApiKey, User]:
+    """The key check alone (valid, this company, not revoked / expired, owner active) as an ApiError."""
+    from app.public_api.keys import KeyError_, authenticate
+
+    try:
+        return authenticate(db, tenant, raw)
+    except KeyError_ as exc:
+        raise ApiError(exc.status, exc.code, exc.message, headers={"WWW-Authenticate": "Bearer"} if exc.status == 401 else None) from exc
+
+
+def check_caller(db: Session, tenant, key: ApiKey, user: User, scope: str) -> Caller:
+    """Rate limit, scope and module for one call -- shared by the public API and the MCP server (Part 36), so both
+    count against the same per-key budget and refuse the same way."""
+    _rate_limit(db, tenant, key)
+    if scope not in (key.scopes or []):
+        raise ApiError(403, "missing_scope", f"This key does not have the '{scope}' scope. Add it to a new key on Settings > Developers.")
+    module = SCOPE_MODULE.get(scope)
+    if module:  # proof 30.2h: the API created a job for a company whose Jobs module CTD had not activated
+        from app.platform import module_status
+
+        if not module_status.is_active(db, tenant, module):
+            raise ApiError(403, "module_not_active", f"The {module.replace('_', ' ')} module is not active for your company yet "
+                                                     "(Settings > Company > Modules; CTD activates it).")
+    from app.platform.ai.tracked import set_actor
+
+    set_actor(user.id)  # AI usage is counted for the key's owner, as on the screens
+    return Caller(key, user, tenant)
+
+
 def caller(scope: str):
     """Dependency: a valid key for this company with `scope`."""
 
     def _dep(request: Request, db: Session = Depends(get_db)) -> Caller:
-        from app.public_api.keys import KeyError_, authenticate
-
         tenant = get_current_tenant()
-        auth = request.headers.get("authorization") or ""
-        raw = auth[7:] if auth.lower().startswith("bearer ") else ""
-        try:
-            key, user = authenticate(db, tenant, raw)
-        except KeyError_ as exc:
-            raise ApiError(exc.status, exc.code, exc.message, headers={"WWW-Authenticate": "Bearer"} if exc.status == 401 else None) from exc
+        key, user = authenticate_key(db, tenant, bearer(request.headers.get("authorization")))
         request.state.api_key_id = key.id
-        _rate_limit(db, tenant, key)
-        if scope not in (key.scopes or []):
-            raise ApiError(403, "missing_scope", f"This key does not have the '{scope}' scope. Add it to a new key on Settings > Developers.")
-        module = SCOPE_MODULE.get(scope)
-        if module:  # proof 30.2h: the API created a job for a company whose Jobs module CTD had not activated
-            from app.platform import module_status
-
-            if not module_status.is_active(db, tenant, module):
-                raise ApiError(403, "module_not_active", f"The {module.replace('_', ' ')} module is not active for your company yet "
-                                                         "(Settings > Company > Modules; CTD activates it).")
-        from app.platform.ai.tracked import set_actor
-
-        set_actor(user.id)  # AI usage is counted for the key's owner, as on the screens
-        return Caller(key, user, tenant)
+        return check_caller(db, tenant, key, user, scope)
 
     return _dep
 

@@ -323,6 +323,13 @@ from app.public_api.developers_router import router as developers_router  # noqa
 public_api = build_public_api([public_api_router])
 app.mount(PUBLIC_API_PREFIX, public_api)
 app.include_router(developers_router)
+# Part 36: MCP server - other AI tools use the HR agents with the same keys, scopes, limits and cards as the public API
+from starlette.routing import Route as _Route  # noqa: E402
+
+from app.mcp.http import endpoint as mcp_endpoint  # noqa: E402
+
+app.router.routes.append(_Route("/mcp", endpoint=mcp_endpoint, methods=["GET", "POST", "DELETE"]))
+app.router.routes.append(_Route("/mcp/", endpoint=mcp_endpoint, methods=["GET", "POST", "DELETE"]))
 from app.platform.licence.api import router as licence_router  # noqa: E402
 
 app.include_router(licence_router)  # Part 32: CTD approval (status, request, signed code, CTD file)

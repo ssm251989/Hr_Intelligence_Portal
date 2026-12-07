@@ -1,0 +1,40 @@
+PART 36 - MCP SERVER: OTHER AI TOOLS USE THE HR AGENTS (2026-11-24)
+Goal: a company's own AI assistant (Claude, ChatGPT, Copilot ...) can ask HR Automation questions and start
+work through the Model Context Protocol, with the same keys, permissions, cards and limits as the public API (Part 30).
+Repo: hr-portal-work, remote `portal`, branch kishore/part-36.
+
+STANDING RULES (same for Parts 33-38)
+- First message: `git status`, `git log --oneline -5`; quote the output.
+- One branch per part from the latest KG-Development:
+  git checkout KG-Development && git pull portal KG-Development && git checkout -b kishore/part-36
+- All mail goes to Mailpit, never a real email. Start Mailpit only when a step sends mail.
+- Memory is short on this PC: run backend tests file by file or in batches of ~10 files; never two heavy jobs at once.
+- Never commit secrets, real candidate data or a private key. The repo is PUBLIC.
+- Agents call the same service functions the screens use; decisions about a person stay cards.
+- Keep ai.provider = anthropic. Commit per block "part-36.N: <block>". Push the branch, give the user the pull
+  request link (base KG-Development) with a short description. Do not merge.
+- Order (owner, 2026-11-24): 33 -> 34 -> 35 -> 36 -> 37 -> 38. Finish one part before starting the next.
+
+36.1 SERVER
+  - backend/app/mcp/ using the official `mcp` Python SDK, served over Streamable HTTP at /mcp on the same app
+    (app/web.py and main.py), plus a stdio entry `python -m app.mcp` for local desktop clients.
+  - Auth: the Part 30 API keys (Bearer). Each tool needs the same scope as its public-API endpoint. A key acts as its
+    creator: their permissions, their company only (RLS). Rate limit and metering shared with the public API.
+36.2 TOOLS (each calls the SAME service / public-API function - nothing re-implemented)
+  read:   search_candidates, get_application (status, score, next step, waiting card), get_journey, list_jobs,
+          get_job, list_waiting_cards, hiring_funnel_summary, who_joins (date range), policy_answer (HR handbook,
+          with the section it came from)
+  act:    screen_resume (resume text + JD -> score, reasons), draft_jd, create_job (-> Job agent card, never
+          publishes), add_application, send_interview_times, decide_card (approve / edit / reject - only when the
+          key's creator may decide that card; the tool shows what will happen and needs confirm=true)
+  Every result in plain words + ids; personal data masked unless the key has scope "sensitive".
+36.3 RESOURCES + PROMPTS: resources for job descriptions and the HR policy sections; prompts "screen these
+     resumes", "what is waiting for me", "hiring status of job X".
+36.4 SAFETY: no tool deletes anything; decisions about a person only through decide_card with confirm=true; every
+     call written to the audit log with the key name; tool descriptions say plainly what each does.
+36.5 SETTINGS > DEVELOPERS: an "MCP" section: the server URL, which key to use, copy-paste config for Claude Desktop
+     and other clients, last calls. docs/MCP.md for client developers. EN/HI/TA.
+36.6 TESTS + PROOF: tests per tool (auth, scope, other-company isolation, same result as the screen, confirm needed);
+     proof with the MCP Inspector and Claude Desktop against the sandbox company (screenshots in docs/ui/PART36.md):
+     "Who is waiting for an interview decision?" and "Screen this resume for job X".
+36.7 FINISH: tests, commit, push, pull request link.
