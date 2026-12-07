@@ -3007,3 +3007,15 @@ docs/FUTURE_WORK.md.
     cacert.pem bundles (certifi, botocore). No tools\ctd_licence, no approvals_log.csv.
     (runtime\python\...\bin\pyrsa-keygen.exe is the rsa package's own script, not CTD's tool.)
   The signed ctd_config.json + .sig are now in the repo, so the next build_zip.ps1 picks them up by default.
+
+- 1.2.0 zip (2026-12-07, after the CTD key change): installer\build\HR-Automation-1.2.0.zip, 192,911,180 bytes (184 MB),
+  24,932 entries (zip test: no bad entries), SHA-256 1D6A9A8D4A0BF9EE3254FDDA2B45755D08355F44023A3A4D2AD9718ACB8E3F13
+  (re-hashed after the build: matches the .sha256 file). Checked inside the zip (app\backend\app\platform\licence\):
+  - ctd_public_key.pem, ctd_config.json, ctd_config.json.sig present, byte-identical to the repo copies (commits 0dfbf37,
+    362a953). The public key is the NEW one: it differs from the 1.1.0 zip's key.
+  - The CTD file passes the app's own check (licence.config.check): approver kg@ctdtechs.com, issued
+    2026-12-07T15:28:41+00:00; a copy with one character changed is rejected (bad_signature). The 1.1.0 zip's CTD file
+    is rejected by the new key (bad_signature) - as expected, every installation needs the new CTD file and a new approval.
+  - No private key: none of the 628 app text files (.py/.json/.txt/.sig/.env/.ps1/.pem/.key/.md/config) or any .pem/.key
+    in the zip contains "PRIVATE KEY"; the only .pem files besides the public key are the cacert.pem bundles (certifi,
+    botocore); the only env file is backend\.env.example. No tools\ctd_licence, no approvals_log.csv.
